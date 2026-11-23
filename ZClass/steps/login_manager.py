@@ -204,6 +204,7 @@ def _theme(rows, box_v=1):
         ("dur_y_offset", str(_art_offset(rows, box_v))),
         ("hide_version_string", "true"),     # 左上角的 "ly 1.4.x" 会压住艺术字
         ("full_color", "true"),              # 必须开：256 色 .dur 在 8 色模式下会被拒绝
+        ("clear_password", "true"),          # 密码错一次就清空输入框，方便重输
         ("blank_box", "true"),               # 登录框保留自己的底色（false 才透明）
         ("border_fg", "0x0087AFFF"),         # KamiDream 淡蓝
         ("box_title", "null"),               # 艺术字已经写了，不再重复标题

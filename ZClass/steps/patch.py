@@ -218,7 +218,11 @@ class PatchSteps:
         ("sddm", ("sddm",)),
         ("gdm", ("gdm",)),
     )
-    RIVAL_DIRS = ("/etc/lightdm", "/etc/greetd")
+    RIVAL_DIRS = ("/etc/lightdm", "/etc/greetd",
+                  "/var/log/lightdm", "/var/log/greetd")
+    # greetd-regreet 建的服务账号，卸包后不会自动删；注意它的 home 是 "/"，
+    # 所以只能 `userdel`，绝对不能带 -r（否则会去删 /）
+    RIVAL_USERS = ("greeter",)
 
     @classmethod
     def keep_ly_only(cls):
@@ -250,6 +254,10 @@ class PatchSteps:
         def cleanup():
             for path in cls.RIVAL_DIRS:
                 Shell.sudo(f"rm -rf {path}")
+            for user in cls.RIVAL_USERS:
+                if Shell.ok(f"id -u {user}"):
+                    Shell.sudo(f"userdel {user}")
+                Shell.sudo(f"rm -f /var/spool/mail/{user}")
             return True
 
         def verify():
@@ -261,6 +269,9 @@ class PatchSteps:
                          if Shell.installed(p)]
             if left_pkgs:
                 return False, "仍安装着 / still installed: " + ", ".join(left_pkgs)
+            left_users = [u for u in cls.RIVAL_USERS if Shell.ok(f"id -u {u}")]
+            if left_users:
+                return False, "服务账号未删 / leftover user: " + ", ".join(left_users)
             name = alias_unit()
             if name and name != f"{LY_UNIT}.service":
                 return False, f"display-manager.service 仍指向 {name} / points elsewhere"
