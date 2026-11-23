@@ -21,6 +21,179 @@ class FreeText(str):
     """选择器返回的特殊值：用户想把输入的文字直接当命令用（Tab 或无匹配时 Enter）。"""
 
 
+class TextPrompt:
+    """单行文本输入框（Enter 确认、Esc 取消），用于问候语这类自由文本。
+
+    和 Picker 用同一套共享窗口机制，避免嵌套 initscr/endwin。
+    返回输入的字符串（可能为空串）；取消返回 None。
+    """
+
+    SEQ: ClassVar = {
+        "[A": "up", "OA": "up", "[B": "down", "OB": "down",
+        "[C": "right", "OC": "right", "[D": "left", "OD": "left",
+        "[H": "home", "OH": "home", "[1~": "home", "[7~": "home",
+        "[F": "end", "OF": "end", "[4~": "end", "[8~": "end",
+        "[3~": "delete",
+    }
+
+    def __init__(self, stdscr, title, initial="", subtitle="", notice=""):
+        self.stdscr = stdscr
+        self.title = title
+        self.subtitle = subtitle
+        self.notice = notice
+        self.text = initial
+        self.pos = len(initial)
+        self.offset = 0          # 文本滚动偏移（按字符计）
+        self.attr_warn = curses.A_BOLD
+
+    # ── 绘制 ──
+    def _put(self, y, x, text, attr=0, maxcells=None, fill=False):
+        s = self.stdscr
+        h, w = s.getmaxyx()
+        if y < 0 or y >= h or x >= w - 1:
+            return
+        avail = w - 1 - x
+        if maxcells is not None:
+            avail = min(avail, maxcells)
+        if avail <= 0:
+            return
+        text, used = _trunc(text, avail)
+        if fill and used < avail:
+            text += " " * (avail - used)
+        try:
+            s.addstr(y, x, text, attr)
+        except curses.error:
+            pass
+
+    def _draw(self):
+        s = self.stdscr
+        s.erase()
+        h, w = s.getmaxyx()
+        if h < 6 or w < 30:
+            self._put(0, 0, "窗口太小 / Terminal too small (need >= 30x6)", curses.A_BOLD)
+            s.refresh()
+            return
+
+        y = 0
+        self._put(y, 1, self.title, curses.A_BOLD)
+        y += 1
+        if self.subtitle:
+            self._put(y, 1, self.subtitle)
+            y += 1
+        if self.notice:
+            self._put(y, 1, self.notice, self.attr_warn)
+            y += 1
+        y += 1
+
+        label = "输入 / Input >> "
+        self._put(y, 1, label, curses.A_BOLD)
+        # 标签含中文：列位置必须用显示宽度，不能用字符数
+        label_w = _trunc(label, 1 << 20)[1]
+
+        # 按显示宽度滚动，保证光标可见
+        avail = max(4, w - 3 - label_w)
+        while (self.offset < self.pos
+               and _trunc(self.text[self.offset:self.pos], avail)[1] >= avail - 1):
+            self.offset += 1
+        self._put(y, 1 + label_w, self.text[self.offset:] + "  ")
+
+        cursor_x = 1 + label_w + _trunc(self.text[self.offset:self.pos], avail)[1]
+        try:
+            s.move(y, min(cursor_x, w - 2))
+            curses.curs_set(1)
+        except curses.error:
+            pass
+
+        self._put(h - 2, 0, "═" * (w - 1))
+        self._put(h - 1, 1, "Enter 保存  •  ←/→ 移动  •  Backspace 删除  •  Esc 取消")
+        s.refresh()
+
+    # ── 方向键解析 ──
+    def _read_escape(self):
+        self.stdscr.timeout(15)
+        seq = ""
+        try:
+            while len(seq) < 4:
+                try:
+                    nxt = self.stdscr.get_wch()
+                except curses.error:
+                    break
+                if isinstance(nxt, int):
+                    return {curses.KEY_LEFT: "left", curses.KEY_RIGHT: "right",
+                            curses.KEY_HOME: "home", curses.KEY_END: "end",
+                            curses.KEY_DC: "delete", curses.KEY_BACKSPACE: "back"}.get(nxt)
+                seq += nxt
+                if seq in self.SEQ:
+                    break
+        finally:
+            self.stdscr.timeout(40)
+        if not seq:
+            return "esc"
+        return self.SEQ.get(seq)
+
+    def run(self):
+        self.stdscr.keypad(True)
+        try:
+            curses.set_escdelay(25)
+        except (AttributeError, curses.error):
+            pass
+        self.stdscr.timeout(40)
+        try:
+            while True:
+                self._draw()
+                try:
+                    ch = self.stdscr.get_wch()
+                except curses.error:
+                    continue
+
+                if isinstance(ch, int):
+                    action = {curses.KEY_ENTER: "enter", curses.KEY_BACKSPACE: "back",
+                              curses.KEY_DC: "delete", curses.KEY_LEFT: "left",
+                              curses.KEY_RIGHT: "right", curses.KEY_HOME: "home",
+                              curses.KEY_END: "end"}.get(ch)
+                elif ch == "\x1b":
+                    action = self._read_escape()
+                elif ch in ("\n", "\r"):
+                    action = "enter"
+                elif ch in ("\x7f", "\x08"):
+                    action = "back"
+                elif ch == "\x15":          # Ctrl-U 清空
+                    self.text, self.pos, self.offset = "", 0, 0
+                    continue
+                elif ch.isprintable():
+                    self.text = self.text[:self.pos] + ch + self.text[self.pos:]
+                    self.pos += 1
+                    self.notice = ""
+                    continue
+                else:
+                    action = None
+
+                if action == "enter":
+                    return self.text
+                if action == "esc":
+                    return None
+                if action == "back" and self.pos > 0:
+                    self.text = self.text[:self.pos - 1] + self.text[self.pos:]
+                    self.pos -= 1
+                elif action == "delete" and self.pos < len(self.text):
+                    self.text = self.text[:self.pos] + self.text[self.pos + 1:]
+                elif action == "left":
+                    self.pos = max(0, self.pos - 1)
+                elif action == "right":
+                    self.pos = min(len(self.text), self.pos + 1)
+                if action == "home":
+                    self.pos = 0
+                elif action == "end":
+                    self.pos = len(self.text)
+                self.offset = min(self.offset, self.pos)
+        finally:
+            try:
+                curses.curs_set(0)
+                self.stdscr.timeout(-1)
+            except curses.error:
+                pass
+
+
 class Picker:
     PAIR = 20  # 与主界面配色对错开
     PAIR_WARN = 21
@@ -296,6 +469,40 @@ class Picker:
                                       allow_free, subtitle, notice)
         return cls._choose_standalone(title, items, initial, query, allow_free,
                                       subtitle, notice)
+
+    @classmethod
+    def prompt(cls, title, initial="", subtitle="", notice=""):
+        """弹出单行输入框；返回输入的文本（可能为空串），取消返回 None。"""
+        if cls._shared_stdscr is not None:
+            stdscr = cls._shared_stdscr
+            try:
+                curses.reset_prog_mode()
+                stdscr.clear()
+                stdscr.refresh()
+            except curses.error:
+                pass
+            tp = TextPrompt(stdscr, title, initial, subtitle, notice)
+            try:
+                return tp.run()
+            except (KeyboardInterrupt, curses.error):
+                return None
+            finally:
+                try:
+                    stdscr.timeout(-1)
+                    curses.endwin()
+                except curses.error:
+                    pass
+        holder = {}
+
+        def main(stdscr):
+            tp = TextPrompt(stdscr, title, initial, subtitle, notice)
+            holder["p"] = tp
+            return tp.run()
+
+        try:
+            return curses.wrapper(main)
+        except (KeyboardInterrupt, curses.error):
+            return None
 
     @classmethod
     def _choose_shared(cls, stdscr, title, items, initial, query, allow_free, subtitle, notice):

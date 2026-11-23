@@ -42,17 +42,18 @@ class Catalog:
                 Step("配置 fastfetch 启动 / Configure fastfetch on startup", TerminalSteps.fastfetch_startup),
                 Step("Kitty 背景透明度 / Kitty Background Opacity", TerminalSteps.kitty_opacity),
             ]),
-            Category("登录管理器 / Login Manager（greetd + ReGreet）", [
-                Step("安装 greetd + ReGreet / Install", LoginManagerSteps.install),
+            Category("登录管理器 / Login Manager（ly）", [
+                Step("安装 ly / Install ly", LoginManagerSteps.install),
                 Step("配置并启用 / Configure & enable", LoginManagerSteps.enable),
-                Step("更换登录背景图 / Change Login Background", LoginManagerSteps.background),
-                Step("解锁密钥环 / Unlock Keyring at Login", LoginManagerSteps.keyring),
+                Step("登录信息行 / Info Line Text", LoginManagerSteps.info_text),
             ]),
             Category("修补工具 / Patch Tools", [
                 Step("UU 加速器安装 / UU Accelerator Install", PatchSteps.uu),
                 Step("XDG 用户目录转英文 / Migrate XDG Dirs to English", PatchSteps.xdg),
                 Step("Fcitx5 输入法环境变量 / Fcitx5 IM Environment Variables", PatchSteps.fcitx),
                 Step("卸除 LightDM / Remove LightDM", PatchSteps.remove_lightdm),
+                Step("只保留 ly / Keep ly Only", PatchSteps.keep_ly_only),
+                Step("登录失败锁定 / faillock Limits", PatchSteps.faillock),
             ]),
             Category("应用后端切换 / App Backend Toggle", [
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),

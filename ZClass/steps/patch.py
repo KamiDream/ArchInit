@@ -7,7 +7,7 @@ from ..config import HOME
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
-from .login_manager import GREETD_CONF, enable_greetd, ensure_background
+from .login_manager import LY_UNIT, alias_unit, clear_stale_alias, enabled_dm
 
 XDG_DIRS = (
     'XDG_DESKTOP_DIR="$HOME/Desktop"\n'
@@ -166,21 +166,15 @@ class PatchSteps:
     def remove_lightdm(cls):
         """把 LightDM 整套清掉（包 / 服务 / 配置 / WebKit 主题目录）。
 
-        前提是“装完并配好 greetd”：没启用就顺手启用；连 greetd 都没装、
-        或者还没写过 ReGreet 配置，就报错提示先去「登录管理器」。
-        这样不会出现「要删先启用 greetd、启用又得先停 lightdm」的死结。
-        删主题目录之前先把背景图留在 /etc/greetd/background.png。
+        前提是系统上已经有别的登录管理器在跑（ly / greetd / sddm / gdm），
+        否则删掉 LightDM 就没登录器了 —— 这时提示先去「登录管理器」。
+        LightDM 会在卸载前由这一步自己停用，不需要手动处理。
         """
-        def prepare_greetd():
-            if Shell.ok("systemctl is-enabled greetd"):
+        def check_other_dm():
+            unit = enabled_dm()
+            if unit:
                 return True
-            if not Shell.installed("greetd"):
-                return False, "greetd 没装，先跑「登录管理器 → 安装」/ install greetd first"
-            if not Shell.ok(f"grep -q regreet {GREETD_CONF}"):
-                return False, "还没配置 ReGreet，先跑「登录管理器 → 配置并启用」/ configure ReGreet first"
-            # 装好了也配好了，只是没启用：这步直接帮它启用
-            # （内部会先停用 lightdm，让出 display-manager.service）
-            return enable_greetd()
+            return False, "没有已启用的登录管理器，先跑「登录管理器 → 配置并启用」/ enable a greeter first"
 
         def disable():
             Shell.sudo("systemctl disable lightdm")   # 不存在也无所谓
@@ -207,13 +201,126 @@ class PatchSteps:
             return True
 
         ok = TaskView.run("修补工具 · 卸除 LightDM / Remove LightDM", [
-            ("确认/启用 greetd / ensure greetd enabled", prepare_greetd),
-            ("保留登录背景图 / keep greeter background", ensure_background),
+            ("确认已有其它登录管理器 / another DM enabled", check_other_dm),
             ("停用 lightdm 服务 / disable service", disable),
             ("卸载 lightdm 相关包 / remove packages", uninstall),
             ("清理主题与配置目录 / clean up dirs", cleanup),
             ("校验 / verify", verify),
         ])
-        Status.set("✅ LightDM 已卸除，开机直接用 greetd / removed" if ok
-                   else "❌ 卸除未完成，greetd 需先可用 / not removed")
+        Status.set("✅ LightDM 已卸除，开机直接用已启用的登录器 / removed" if ok
+                   else "❌ 卸除未完成 / not removed")
+        return ok
+
+    # ── 只保留 ly ──
+    RIVAL_PKGS = (
+        ("lightdm", ("lightdm", "lightdm-gtk-greeter", "lightdm-webkit2-greeter")),
+        ("greetd", ("greetd", "greetd-regreet", "cage")),
+        ("sddm", ("sddm",)),
+        ("gdm", ("gdm",)),
+    )
+    RIVAL_DIRS = ("/etc/lightdm", "/etc/greetd")
+
+    @classmethod
+    def keep_ly_only(cls):
+        """只留 ly：停用并卸掉 greetd / lightdm / sddm / gdm。
+
+        先 `disable` 对手：这一下会顺带删掉它们的 `display-manager.service` 软链。
+        然后卸包、清配置目录。当前会话如果是旧登录器拉起的，卸包不会把它
+        踢掉（进程还跑在内存里），重启后就只剩 ly 了。
+        """
+        def check_ly():
+            if not Shell.ok(f"systemctl is-enabled {LY_UNIT}"):
+                return False, "ly 还没启用，先去「登录管理器 → 配置并启用」/ enable ly first"
+            return True
+
+        def disable():
+            for unit, _ in cls.RIVAL_PKGS:
+                if Shell.ok(f"systemctl is-enabled {unit}"):
+                    Shell.sudo(f"systemctl disable {unit}")
+            return clear_stale_alias(LY_UNIT)
+
+        def uninstall():
+            pkgs = [p for _, group in cls.RIVAL_PKGS for p in group
+                    if Shell.installed(p)]
+            if not pkgs:
+                return True
+            ok, out = Shell.pacman(" ".join(pkgs), "-Rns --noconfirm")
+            return ok, Shell.brief(out)
+
+        def cleanup():
+            for path in cls.RIVAL_DIRS:
+                Shell.sudo(f"rm -rf {path}")
+            return True
+
+        def verify():
+            left_units = [u for u, _ in cls.RIVAL_PKGS
+                          if Shell.ok(f"systemctl is-enabled {u}")]
+            if left_units:
+                return False, "仍设为开机启动 / still enabled: " + ", ".join(left_units)
+            left_pkgs = [p for _, group in cls.RIVAL_PKGS for p in group
+                         if Shell.installed(p)]
+            if left_pkgs:
+                return False, "仍安装着 / still installed: " + ", ".join(left_pkgs)
+            name = alias_unit()
+            if name and name != f"{LY_UNIT}.service":
+                return False, f"display-manager.service 仍指向 {name} / points elsewhere"
+            if not Shell.ok(f"systemctl is-enabled {LY_UNIT}"):
+                return False, "ly 未设为开机启动 / ly not enabled"
+            return True
+
+        ok = TaskView.run("修补工具 · 只保留 ly / Keep ly Only", [
+            ("确认 ly 已启用 / ly enabled", check_ly),
+            ("停用并清掉旧软链 / disable rivals & stale alias", disable),
+            ("卸载其它登录器 / remove packages", uninstall),
+            ("清理旧配置目录 / clean config dirs", cleanup),
+            ("校验只剩 ly / verify", verify),
+        ])
+        Status.set("✅ 现在只剩 ly，重启后生效 / only ly left — reboot" if ok
+                   else "❌ 清理未完成 / cleanup failed")
+        return ok
+
+    # ── 登录失败锁定（pam_faillock）──
+    FAILLOCK_CONF = "/etc/security/faillock.conf"
+
+    @classmethod
+    def faillock(cls):
+        """放宽 pam_faillock 的阈值并清除当前用户的失败记录。
+
+        默认 deny=3 / unlock_time=600：登录界面点错三次就要等 10 分钟，
+        而且 sudo 也走同一套 PAM，锁住后连 sudo 都用不了。
+        """
+        conf = cls.FAILLOCK_CONF
+        backup = conf + ".archinit.bak"
+        content = (
+            "# Managed by ArchInit — 放宽登录失败锁定 / relaxed login failure lockout\n"
+            "# 原默认：deny = 3, unlock_time = 600\n"
+            "deny = 5\n"
+            "unlock_time = 120\n"
+            "fail_interval = 900\n"
+        )
+
+        def reset():
+            ok, out = Shell.sudo('faillock --reset --user "$(id -un)"')
+            return ok, Shell.brief(out)
+
+        def write_conf():
+            if not Shell.ok(f"test -e {backup}"):
+                Shell.sudo(f"cp -an {conf} {backup}")
+            Shell.sudo_write(conf, content)
+            return True
+
+        def verify():
+            if not Shell.ok(f"grep -q '^deny = 5' {conf}"):
+                return False, "deny 未写入 / deny not written"
+            if not Shell.ok(f"grep -q '^unlock_time = 120' {conf}"):
+                return False, "unlock_time 未写入 / unlock_time not written"
+            return True
+
+        ok = TaskView.run("修补工具 · 登录失败锁定 / faillock Limits", [
+            ("清除当前用户失败记录 / reset failures", reset),
+            (f"备份并放宽 {conf} / relax thresholds", write_conf),
+            ("校验 / verify", verify),
+        ])
+        Status.set("✅ 已放宽为 5 次 / 2 分钟（原 3 次 / 10 分钟）/ relaxed to 5 tries, 2 min" if ok
+                   else "❌ 设置失败 / failed")
         return ok

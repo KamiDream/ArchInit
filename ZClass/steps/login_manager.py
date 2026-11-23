@@ -1,355 +1,225 @@
-"""分类：登录管理器 / Login Manager（greetd + ReGreet）。
+"""分类：登录管理器 / Login Manager（ly）。
 
-ReGreet 是 Wayland 的 GTK4 登录器，需要一个合成器承载，这里按上游推荐用 cage。
-配置/样式都写在 /etc/greetd 下；坐标与开关都通过任务面板展示。
+ly 是跑在 TTY 上的 TUI 显示管理器：依赖只有 pam / libxcb，包里就一个二进制，
+支持 24-bit 真彩、会话列表、关机/重启快捷键（动画可选 matrix / doom / .dur 字符画）。
+配置文件是 /etc/ly/config.ini，服务是模板单元 ly@ttyN.service。
 """
+import gzip
+import json
 import os
-import re
-import shlex
 import subprocess
+import tempfile
 
 from ..model import CANCELLED
-from ..picker import FreeText, Picker
+from ..picker import Picker
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
 
-GREETD_DIR = "/etc/greetd"
-GREETD_CONF = os.path.join(GREETD_DIR, "config.toml")
-REGREET_CONF = os.path.join(GREETD_DIR, "regreet.toml")
-REGREET_CSS = os.path.join(GREETD_DIR, "regreet.css")
+LY_CONF = "/etc/ly/config.ini"
+LY_UNIT = "ly@tty1"                      # 模板单元：跑在 tty1（原来的 greetd 位置）
+# KamiDream 块字符艺术字（写进 /etc/ly/kamidream.dur，由 ly 的 dur_file 动画渲染）。
+# 颜色取值思路：TTY 只有 16 色调色板，ly 发 24 位色后内核会就近量化到最近的一格。
+# 所以艺术字用「亮蓝 #5F5FFF / 亮品红 #FF5FD7」——它们在默认调色板和改写后的
+# 调色板里都稳定落到 12 / 13 号，再把这两格改成品牌色（见 PALETTE_BLOCK），
+# 于是 Kami 显示淡蓝 #87AFFF、Dream 显示淡粉 #D75F87。
+# 顺带：万一以后内核支持真彩，这两个色也只是更艳一点的蓝 / 粉，不会串成白色。
+ART_TEXT = "KamiDream"
+# 控制台字体放大过一次后字符格是 16x32（仍然是 1:2），所以一个点阵像素要画成
+# 2 格宽 x 1 格高，屏幕上才是正方形（2x2 会变成 2 宽 x 4 高，整行字被纵向拉长）。
+ART_SCALE_X = 2
+ART_SCALE_Y = 1
+ART_GLYPH_W = 5         # 单字母点阵宽（列）
+ART_GLYPH_H = 7         # 单字母点阵高（行）
+ART_ROWS = ART_GLYPH_H * ART_SCALE_Y     # 艺术字占几行（7）
+CELL_W = 8              # 默认控制台字符格 8x16（default8x16）
+CELL_H = 16
+ART_KAMI = 63           # 256 色号：#5F5FFF（hex cube 的亮蓝）
+ART_DREAM = 206         # 256 色号：#FF5FD7（hex cube 的亮品红）
+DUR_PATH = "/etc/ly/kamidream.dur"
+# 品牌色：控制台调色板 12 / 13 号（亮蓝 / 亮品红）会被改写为这两个值
+THEME_KAMI_RGB = "87afff"
+THEME_DREAM_RGB = "d75f87"
 
-# 背景图存到 /etc/greetd 下：卸掉 LightDM/主题后登录界面依旧有壁纸。
-# 首次配置时从 KamiDream 主题里拷一份，之后就不再依赖 lightdm-webkit 目录。
-BACKGROUND = os.path.join(GREETD_DIR, "background.png")
-BACKGROUND_SRC = (
-    "/usr/local/share/lightdm-webkit/themes/KamiDream_Theme/assets/background.png",
-    "/usr/share/lightdm-webkit/themes/KamiDream_Theme/assets/background.png",
-)
+# 5x7 点阵，只包含 KamiDream 用到的字母
+GLYPHS = {
+    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
+    "a": ["00000", "00000", "01110", "00001", "01111", "10001", "01111"],
+    "m": ["00000", "00000", "11011", "10101", "10101", "10001", "10001"],
+    "i": ["00100", "00000", "01100", "00100", "00100", "00100", "01110"],
+    "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
+    "r": ["00000", "00000", "10110", "11001", "10000", "10000", "10000"],
+    "e": ["00000", "00000", "01110", "10001", "11111", "10000", "01110"],
+}
 
 
-def ensure_background():
-    """把背景图放到 /etc/greetd/background.png（已有则跳过）。
+def _kamidream_art():
+    """渲染成 (行文本列表, 每列颜色码)。行按 y 自上而下，颜色按 x 从左到右。"""
+    cols, owners = [], []
+    for idx, ch in enumerate(ART_TEXT):
+        glyph = GLYPHS[ch]
+        for x in range(ART_GLYPH_W):
+            cols.append([glyph[y][x] == "1" for y in range(ART_GLYPH_H)])
+            owners.append(ART_KAMI if idx < 4 else ART_DREAM)
+        if idx != len(ART_TEXT) - 1:
+            cols.append([False] * ART_GLYPH_H)
+            owners.append(ART_KAMI if idx < 3 else ART_DREAM)
 
-    背景图是可选装饰：找不到源图时不算失败，登录器照样能用，只是没壁纸。
+    lines = []
+    for y in range(ART_GLYPH_H):
+        row = "".join(("█" * ART_SCALE_X if cols[x][y] else " " * ART_SCALE_X)
+                      for x in range(len(cols)))
+        lines.extend([row] * ART_SCALE_Y)
+
+    colors = []
+    for x in range(len(cols)):
+        colors.extend([owners[x]] * ART_SCALE_X)
+    return lines, colors
+
+
+def _kamidream_dur():
+    """生成 .dur（gzip + JSON，durdraw formatVersion 7，colorFormat 256）。
+
+    注意 ly 取色是 colorMap[x][y]（外层是列、内层是行），和 contents 的
+    [y][x] 是转置关系；写反了 ly 会越界 panic。
     """
-    if os.path.exists(BACKGROUND):
-        return True
-    for src in BACKGROUND_SRC:
-        if os.path.exists(src):
-            Shell.sudo(f"cp -f {src} {BACKGROUND}")
-            break
-    return True
+    lines, colors = _kamidream_art()
+    frame = {
+        "frameNumber": 1,
+        "delay": 0,
+        "contents": lines,
+        "colorMap": [[[colors[x], 0] for _ in lines] for x in range(len(colors))],
+    }
+    movie = {"DurMovie": {
+        "formatVersion": 7,
+        "colorFormat": "256",
+        "preferredFont": "fixed",
+        "encoding": "utf-8",
+        "name": "KamiDream",
+        "artist": "ArchInit",
+        "framerate": 1.0,
+        "sizeX": len(lines[0]),
+        "sizeY": len(lines),
+        "extra": None,
+        "frames": [frame],
+    }}
+    return gzip.compress(json.dumps(movie, ensure_ascii=False).encode("utf-8"))
 
 
-def enable_greetd():
-    """启用 greetd，返回 (ok, 说明)。
+# ly 的界面尺寸都是字符格，所以放大控制台字体 = 整体等比放大（艺术字也跟着变大）。
+# 代价：字体是 VT 的属性，会一直留到重启 —— 开机日志是小字、关机日志是大字。
+LY_STARTUP = "/etc/ly/startup.sh"
+FONT_BEGIN = "# >>> ArchInit console font >>>"
+FONT_END = "# <<< ArchInit console font <<<"
+PALETTE_BEGIN = "# >>> ArchInit console palette >>>"
+PALETTE_END = "# <<< ArchInit console palette <<<"
+# 之前试过“关机时把字体复位”的单元，反而会出现“先大后小”，已弃用，留着清理
+OLD_FONT_UNIT = "archinit-console-font.service"
+OLD_FONT_UNIT_PATH = "/etc/systemd/system/" + OLD_FONT_UNIT
 
-    /etc/systemd/system/display-manager.service 这张软链全局只能指向一个 DM，
-    lightdm 占着它时 `systemctl enable greetd` 会报 "File ... already exists"，
-    所以必须先 disable lightdm；启用失败则把 lightdm 启用回去，别让机器开机没登录器。
+# 写进 startup.sh：把 TTY 调色板 12/13 号换成品牌色。
+# OSC P 是 Linux 控制台改调色板的转义序列（ESC ] P n rrggbb），n 是十六进制的一位。
+# 直接写 /dev/tty：ly 的 start_cmd 由 systemd 拉起，stdout 可能被重定向到 journal。
+PALETTE_BLOCK = (
+    "if [ -w /dev/tty ]; then\n"
+    f"    printf '\\033]Pc{THEME_KAMI_RGB}\\033]Pd{THEME_DREAM_RGB}' > /dev/tty\n"
+    "fi\n")
+
+
+def _screen_mode():
+    """主显示器的物理分辨率 (宽, 高)；拿不到返回 (0, 0)。"""
+    rc, out = Shell.capture_all("niri msg outputs 2>/dev/null")
+    if rc == 0:
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith("Current mode:"):
+                try:
+                    mode = line.split()[2].split("@")[0]
+                    w, h = mode.split("x")[:2]
+                    return int(w), int(h)
+                except (IndexError, ValueError):
+                    pass
+    rc, out = Shell.capture_all(
+        "cat /sys/class/drm/card*-*/modes 2>/dev/null | head -1")
+    try:
+        w, h = out.strip().split("x")[:2]
+        return int(w), int(h)
+    except (AttributeError, IndexError, ValueError):
+        return 0, 0
+
+
+def _font_doublings(width):
+    """按屏幕宽度决定控制台字体放大几次（默认 8x16）。
+
+    2880 → 不放大只有 360 列太密，放大一次（16x32）后 180 列刚好；1080p 保持默认。
     """
-    if Shell.ok("systemctl is-enabled greetd"):
-        return True
-    had_lightdm = Shell.ok("systemctl is-enabled lightdm")
-    if had_lightdm:
-        Shell.sudo("systemctl disable lightdm")
-    ok, out = Shell.sudo("systemctl enable greetd")
-    if not ok:
-        if had_lightdm:
-            Shell.sudo("systemctl enable lightdm")
-        if "already exists" in out:
-            return False, "display-manager.service 被其它登录器占用 / owned by another DM"
-        return False, Shell.brief(out)
-    return True
+    if width <= 0:
+        return 0
+    if width <= 2200:
+        return 0
+    if width <= 3400:
+        return 1
+    return 2
 
 
-def set_background(source):
-    """把 source 拷成登录器背景，并让 regreet.toml 指向它。返回 (ok, 说明)。
+def _screen_cells(width, height):
+    """控制台一屏多少字符格（算上 startup.sh 里的字体放大）。"""
+    if width <= 0 or height <= 0:
+        return 0, 0
+    scale = 2 ** _font_doublings(width)
+    return width // (CELL_W * scale), height // (CELL_H * scale)
 
-    以 root 拷贝成 644，所以源图在不在用户家目录都无所谓；greeter 用户读得到。
+
+# 写进 config.ini 的外观设置。只改“已存在”的键：不同 ly 版本的键名会变，
+# 凭空加键 ly 不认、还会报错，所以缺键就跳过。
+DEFAULT_ART_OFFSET = 9   # 拿不到分辨率时的兜底：上边缘与登录框之间偏下一点
+
+
+def _art_offset(rows, box_v=1):
+    """艺术字上沿离屏幕上边第几行：放在上边缘和登录框之间、略偏下。
+
+    ly 把登录框垂直居中，框高 = 7 + 2 * margin_box_v；艺术字占 ART_ROWS 行。
+    框顶 = (rows - 框高) // 2，艺术字顶 = (框顶 - ART_ROWS) // 2 + 1
+    （+1 就是“中间偏下一点”）。
     """
-    ok, out = Shell.sudo(f"install -Dm644 {shlex.quote(source)} {BACKGROUND}")
-    if not ok:
-        return False, Shell.brief(out)
+    if rows <= 0:
+        return DEFAULT_ART_OFFSET
+    box_top = (rows - (7 + 2 * box_v)) // 2
+    return max(1, (box_top - ART_ROWS) // 2 + 1)
 
-    ok, cur = Shell.sudo_capture(f"cat {REGREET_CONF}")
-    cur = cur if ok else ""
-    line = f'path = "{BACKGROUND}"'
-    if re.search(r"(?m)^\s*path\s*=", cur):
-        new = re.sub(r"(?m)^\s*path\s*=.*$", line, cur)
-    elif re.search(r"(?m)^\[background\]\s*$", cur):
-        new = re.sub(r"(?m)^(\[background\]\s*)$", r"\1\n" + line, cur, count=1)
-    else:
-        block = f"[background]\n{line}\nfit = \"Cover\"\n"
-        new = block + ("\n" + cur if cur.strip() else "")
-    okw, errw = _write(REGREET_CONF, new)
-    return okw, Shell.brief(errw)
 
-PAM_GREETD = "/etc/pam.d/greetd"
-PAM_BACKUP = "/etc/pam.d/greetd.archinit.bak"
-PAM_MODULE = "/usr/lib/security/pam_gnome_keyring.so"
+def _layout(box_v=1):
+    """当前屏幕下的 (字符行数, 艺术字 y 偏移)。"""
+    width, height = _screen_mode()
+    _, rows = _screen_cells(width, height)
+    return rows, _art_offset(rows, box_v)
 
-# LightDM 的 /etc/pam.d/lightdm 自带 pam_gnome_keyring，登录时密码会顺手解锁登录密钥环；
-# greetd 的 PAM 栈（system-local-login）没有它，所以换成 greetd 后每次重启都要输密钥环密码。
-# 这两行要放在 include 之后：session 阶段需要 pam_systemd 先把 /run/user/<uid> 建好。
-PAM_KEYRING_LINES = (
-    "-auth      optional    pam_gnome_keyring.so\n"
-    "-session   optional    pam_gnome_keyring.so auto_start\n"
-)
 
-# 上游 README 推荐的 cage 参数：-s 允许 VT 切换（避免锁死）、-mlast 只用最后接入的显示器、-d 不要客户端装饰
-GREETD_TEMPLATE = (
-    "[terminal]\n"
-    "vt = 1\n"
-    "\n"
-    "[default_session]\n"
-    'command = "dbus-run-session cage -s -mlast -d -- regreet"\n'
-    'user = "greeter"\n'
-)
+def _theme(rows, box_v=1):
+    return (
+        ("animation", "dur_file"),           # 用 .dur 画 KamiDream 艺术字
+        ("dur_file_path", DUR_PATH),
+        ("dur_offset_alignment", "topcenter"),
+        ("dur_y_offset", str(_art_offset(rows, box_v))),
+        ("hide_version_string", "true"),     # 左上角的 "ly 1.4.x" 会压住艺术字
+        ("full_color", "true"),              # 必须开：256 色 .dur 在 8 色模式下会被拒绝
+        ("blank_box", "true"),               # 登录框保留自己的底色（false 才透明）
+        ("border_fg", "0x0087AFFF"),         # KamiDream 淡蓝
+        ("box_title", "null"),               # 艺术字已经写了，不再重复标题
+        ("clock", "%H:%M"),
+    )
 
-REGREET_CSS_TEMPLATE = """/* ArchInit — 对齐 LightDM KamiDream 主题
-   白色半透明玻璃 + 白字 + 淡蓝强调色 #4fc3f7（取自 LightDM 主题的 style.css）
 
-   两个 GTK 注意事项（改样式时别踩）：
-   1. GTK 自带深色主题用 background-image（渐变/图片）画按钮底，只设 background-color
-      会被盖住 —— 每条规则都显式 background-image: none。
-   2. 主题里弹层/选中行的选择器更具体（如 popover.menu.background > contents、
-      dropdown popover listview > row.activatable:selected），这里用同等具体度的选择器
-      才压得住。
-   3. GTK4 没有 backdrop-filter，做不出 LightDM 那种毛玻璃；改用更高的不透明度补偿。
-*/
-
-window {
-    background-color: #161a24;      /* 背景图没加载时的兜底 */
-    font-family: "Inter", "Noto Sans CJK SC", "Noto Sans", sans-serif;
-    font-size: __BASE_FS__px;       /* 基准字号，随屏幕物理宽度缩放 */
-}
-
-/* 登录卡片：主题里表单直接浮在背景上，这里只留很淡的一层玻璃 */
-frame.background {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.16);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 18px;
-    min-width: __CARD_W__px;
-    padding: __CARD_PAD_Y__px __CARD_PAD_X__px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
-}
-
-/* 顶部时钟：对应主题的 #status-bar */
-frame.widget-clock {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.20);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 14px;
-    padding: __CLOCK_PAD_Y__px __CLOCK_PAD_X__px;
-}
-frame.widget-clock label {
-    color: #ffffff;
-    font-size: __CLOCK_FS__px;
-    font-weight: 600;
-    letter-spacing: 1px;
-}
-
-/* 文字 */
-label { color: #ffffff; }
-label.dim-label { color: rgba(255, 255, 255, 0.60); opacity: 1; }
-label.error { color: #ef5350; }
-
-/* 这些容器自己不该画底（底由里面的输入框 / 按钮画） */
-dropdown, combobox, comboboxtext, menubutton, spinbutton, searchentry,
-headerbar, actionbar, toolbar, windowhandle, windowcontrols,
-list, listview, row {
-    background-color: transparent;
-    background-image: none;
-    border-color: transparent;
-}
-
-/* 用户名 / 密码框：和 User 下拉框一致的长方形 */
-entry, passwordentry {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    border-radius: 8px;
-    color: #ffffff;
-    caret-color: #ffffff;
-    min-width: __ENTRY_W__px;
-    min-height: __BTN_H__px;
-    padding: __BTN_PAD_Y__px __BTN_PAD_X__px;
-    font-size: __ENTRY_FS__px;
-}
-entry:focus, entry:focus-within, passwordentry:focus, passwordentry:focus-within {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.26);
-    border-color: rgba(255, 255, 255, 0.55);
-    outline: none;
-    box-shadow: 0 0 20px rgba(79, 195, 247, 0.15);
-}
-entry > text > placeholder, placeholder { color: rgba(255, 255, 255, 0.55); }
-entry.error, passwordentry.error {
-    background-image: none;
-    color: #ffffff;
-    border-color: #ef5350;
-    box-shadow: 0 0 14px rgba(239, 83, 80, 0.35);
-}
-entry > text > selection, selection {
-    background-image: none;
-    background-color: rgba(79, 195, 247, 0.35);
-    color: #ffffff;
-}
-
-/* 按钮 / 用户名切换 / 会话选择：和密码框同一套玻璃底。
-   覆盖 normal / hover / active / checked / flat / disabled，主题在
-   每个状态都会重新塞一段 background-image。 */
-button, button.flat, button:not(.flat),
-menubutton > button, menubutton > button.flat,
-dropdown > button, comboboxtext > button, combobox > button,
-comboboxtext button, combobox button {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.28);
-    border-radius: 8px;
-    color: #ffffff;
-    min-height: __BTN_H__px;
-    padding: __BTN_PAD_Y__px __BTN_PAD_X__px;
-    font-size: __BTN_FS__px;
-}
-button:hover, button.flat:hover,
-menubutton > button:hover, dropdown > button:hover,
-comboboxtext > button:hover, combobox > button:hover,
-comboboxtext button:hover, combobox button:hover {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.26);
-    border-color: rgba(255, 255, 255, 0.40);
-}
-button:active, button:checked, button.keyboard-activating,
-button.flat:active, button.flat:checked,
-menubutton > button:active, menubutton > button:checked,
-dropdown > button:active, dropdown > button:checked,
-comboboxtext > button:active, comboboxtext > button:checked,
-combobox > button:active, combobox > button:checked,
-comboboxtext button:active, comboboxtext button:checked,
-combobox button:active, combobox button:checked {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.34);
-    border-color: rgba(255, 255, 255, 0.45);
-}
-button:checked:hover, button:checked:active,
-dropdown > button:checked:hover, dropdown > button:checked:active,
-combobox > button:checked:hover, combobox > button:checked:active {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.40);
-    border-color: rgba(255, 255, 255, 0.50);
-}
-button:focus, button:focus-visible,
-dropdown > button:focus, combobox > button:focus {
-    background-image: none;
-    border-color: rgba(255, 255, 255, 0.55);
-    box-shadow: 0 0 20px rgba(79, 195, 247, 0.15);
-}
-button:disabled, button.flat:disabled,
-dropdown > button:disabled, combobox > button:disabled {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.10);
-    color: rgba(255, 255, 255, 0.45);
-}
-
-/* 强调色按钮：登录 / 重启 / 关机 */
-button.suggested-action, button.suggested-action.flat {
-    background-image: none;
-    background-color: rgba(79, 195, 247, 0.22);
-    border-color: rgba(79, 195, 247, 0.45);
-}
-button.suggested-action, button.suggested-action label { color: #4fc3f7; }
-button.suggested-action:hover {
-    background-image: none;
-    background-color: rgba(79, 195, 247, 0.32);
-    border-color: rgba(79, 195, 247, 0.60);
-}
-button.suggested-action:active, button.suggested-action:checked {
-    background-image: none;
-    background-color: rgba(79, 195, 247, 0.40);
-}
-button.destructive-action, button.destructive-action.flat {
-    background-image: none;
-    background-color: rgba(239, 83, 80, 0.18);
-    border-color: rgba(239, 83, 80, 0.45);
-}
-button.destructive-action, button.destructive-action label { color: #ef5350; }
-button.destructive-action:hover {
-    background-image: none;
-    background-color: rgba(239, 83, 80, 0.28);
-    border-color: rgba(239, 83, 80, 0.60);
-}
-button.destructive-action:active, button.destructive-action:checked {
-    background-image: none;
-    background-color: rgba(239, 83, 80, 0.36);
-}
-
-/* 下拉展开列表：主题用 popover.menu.background > contents 画 #2d2d2d，
-   所以这里必须用同等具体度的选择器 */
-popover.background {
-    background-color: transparent;
-    background-image: none;
-    font-family: "Inter", "Noto Sans CJK SC", "Noto Sans", sans-serif;
-}
-popover.background > contents,
-popover.menu > contents,
-popover.menu.background > contents,
-popover.combo > contents,
-dropdown > popover > contents {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.30);
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 6px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
-}
-popover listview, popover list, popover scrolledwindow, popover viewport {
-    background-image: none;
-    background-color: transparent;
-    border-color: transparent;
-    color: #ffffff;
-}
-popover row, popover row.activatable,
-dropdown popover listview > row, menuitem {
-    background-image: none;
-    color: rgba(255, 255, 255, 0.80);
-    border-radius: 4px;
-    padding: 4px 6px;
-}
-popover row.activatable:hover, popover row:hover,
-dropdown popover listview > row.activatable:hover,
-menuitem:hover {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.10);
-    color: #ffffff;
-}
-/* 选中行：主题这里是 dropdown popover listview > row.activatable:selected */
-dropdown popover listview > row.activatable:selected,
-dropdown popover listview > row.activatable:selected:hover,
-combobox popover listview > row.activatable:selected,
-combobox popover listview > row.activatable:selected:hover,
-popover row:selected, popover row:selected:hover {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.14);
-    color: #4fc3f7;
-    border-radius: 4px;
-    font-weight: 500;
-}
-
-/* 滚动条：4px 细条，对应主题的 ::-webkit-scrollbar */
-scrollbar { background-image: none; background-color: transparent; }
-scrollbar slider {
-    background-image: none;
-    background-color: rgba(255, 255, 255, 0.20);
-    border-radius: 2px;
-    min-width: 4px;
-    min-height: 4px;
-}
-scrollbar slider:hover { background-image: none; background-color: rgba(255, 255, 255, 0.30); }
-"""
+def _strip_block(text, begin, end):
+    if begin not in text:
+        return text
+    head, rest = text.split(begin, 1)
+    if end in rest:
+        _, tail = rest.split(end, 1)
+        return head + tail
+    return head
+DM_RIVALS = ("lightdm", "greetd", "sddm", "gdm")
+DM_ALIAS = "/etc/systemd/system/display-manager.service"
 
 
 def _write(path, content):
@@ -359,212 +229,248 @@ def _write(path, content):
     return r.returncode == 0, (r.stderr or "").strip()
 
 
-# 尺寸基准：1645x1028（1.75 缩放的 2880x1800）。尺寸都按主屏逻辑宽度等比换算。
-BASE_WIDTH = 1645
+def _ini_set(text, key, value):
+    """把 config.ini 里已存在的 key 改成 value，返回 (新文本, 是否命中)。"""
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("#") or "=" not in stripped:
+            continue
+        if stripped.split("=", 1)[0].strip() == key:
+            lines[i] = f"{key} = {value}"
+            return "\n".join(lines) + "\n", True
+    return text, False
 
 
-def _screen_width():
-    """主显示器的**物理**宽度；拿不到时返回 0。
+def _ini_get(text, key, default=""):
+    """读取 config.ini 里的 key（不做类型解析，原样返回）。"""
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#") or "=" not in stripped:
+            continue
+        k, v = stripped.split("=", 1)
+        if k.strip() == key:
+            return v.strip()
+    return default
 
-    登录器跑在 cage 里，而 cage 是纯 wlroots 合成器、不设置缩放，
-    所以 ReGreet 拿到的逻辑分辨率就是物理分辨率（本机 2880x1800）。
-    尺寸按它换算，才能和这块屏的实际大小匹配。
+
+def enabled_dm():
+    """返回当前已启用的登录管理器单元名；一个都没有返回 None。"""
+    for unit in (LY_UNIT, "ly@tty2", "greetd", "sddm", "gdm"):
+        if Shell.ok(f"systemctl is-enabled {unit}"):
+            return unit
+    return None
+
+
+def alias_unit():
+    """display-manager.service 指向的单元文件名；软链不存在/无效返回 None。
+
+    注意不能用 `readlink -f` 直接判断存在性：它对不存在的路径会原样打印路径并返回 0，
+    会把 “路径自己” 当成指向。
     """
-    rc, out = Shell.capture_all("niri msg outputs 2>/dev/null")
-    if rc == 0:
-        for line in out.splitlines():
-            line = line.strip()
-            if line.startswith("Current mode:"):
-                try:
-                    return int(line.split()[2].split("x")[0])
-                except (IndexError, ValueError):
-                    pass
-    rc, out = Shell.capture_all(
-        "cat /sys/class/drm/card*-*/modes 2>/dev/null | head -1")
-    try:
-        return int(out.split("x")[0])
-    except (AttributeError, IndexError, ValueError):
-        return 0
+    if not os.path.lexists(DM_ALIAS):
+        return None
+    rc, out = Shell.capture_all(f"readlink -f {DM_ALIAS}")
+    name = os.path.basename(out.strip()) if rc == 0 and out.strip() else ""
+    if name == os.path.basename(DM_ALIAS):
+        return None
+    return name or None
 
 
-def _sizes():
-    """按当前屏幕算一套尺寸（GTK4 没有 media query，只能安装时算一次）。
+def clear_stale_alias(unit):
+    """清掉 display-manager.service 指向别的登录器的软链，返回 (ok, 说明)。
 
-    以 1645 宽为基准、上限 1.35 倍：本机 2880 物理宽会被压到 k=1.35。
+    graphical.target 带 `Wants=display-manager.service`，软链指谁谁就会在开机时
+    被拉起来。ly 的单元没有 `Alias=display-manager.service`（只有
+    `WantedBy=multi-user.target`），所以 `systemctl enable ly@tty1` 不会接管这张
+    软链 —— 旧的 greetd / lightdm 软链留着，就会两个登录器一起抢 tty1。
     """
-    width = _screen_width() or BASE_WIDTH
-    k = max(0.8, min(1.35, width / BASE_WIDTH))
-
-    def s(base, low):
-        return max(low, round(base * k))
-
-    return {
-        "BASE_FS": s(15, 12),
-        "CARD_W": s(520, 360),
-        "CARD_PAD_Y": s(32, 20),
-        "CARD_PAD_X": s(38, 22),
-        "ENTRY_W": s(300, 200),
-        "ENTRY_FS": s(15, 12),
-        "CLOCK_FS": s(24, 16),
-        "CLOCK_PAD_Y": s(10, 6),
-        "CLOCK_PAD_X": s(22, 12),
-        "BTN_H": s(36, 28),
-        "BTN_PAD_Y": s(8, 6),
-        "BTN_PAD_X": s(16, 10),
-        "BTN_FS": s(14, 11),
-    }
+    want = f"{unit}.service"
+    name = alias_unit()
+    if name is None or name == want:
+        return True, ""
+    ok, out = Shell.sudo(f"rm -f {DM_ALIAS}")
+    if not ok:
+        return False, Shell.brief(out)
+    Shell.sudo("systemctl daemon-reload")
+    return True, ""
 
 
-def render_css():
-    """把模板里的 __XXX__ 占位符换成当前屏幕对应的尺寸。"""
-    css = REGREET_CSS_TEMPLATE
-    for key, value in _sizes().items():
-        css = css.replace(f"__{key}__", str(value))
-    return css
+def enable_dm(unit, rivals=DM_RIVALS):
+    """启用某个登录管理器，返回 (ok, 说明)。
+
+    即使目标已经 enabled 也要把对手停用：它们的 `display-manager.service` 软链
+    还在的话，graphical.target 会顺着软链把旧登录器一起拉起来。
+    启用失败则把对手启用回去，避免机器开机没有登录器。
+    """
+    disabled = []
+    for other in rivals:
+        if other != unit and Shell.ok(f"systemctl is-enabled {other}"):
+            Shell.sudo(f"systemctl disable {other}")
+            disabled.append(other)
+
+    if not Shell.ok(f"systemctl is-enabled {unit}"):
+        ok, out = Shell.sudo(f"systemctl enable {unit}")
+        if not ok:
+            for other in reversed(disabled):
+                Shell.sudo(f"systemctl enable {other}")
+            return False, Shell.brief(out)
+
+    return clear_stale_alias(unit)
 
 
 class LoginManagerSteps:
     @classmethod
     def install(cls):
-        ok = TaskView.run("登录管理器 · 安装 greetd + ReGreet / Install", [
-            ("安装 greetd / greetd-regreet / cage",
-             lambda: Shell.pacman("greetd greetd-regreet cage")),
+        ok = TaskView.run("登录管理器 · 安装 ly / Install ly", [
+            ("安装 ly / pacman -S ly", lambda: Shell.pacman("ly")),
         ])
-        Status.set("✅ greetd + ReGreet 已安装 / installed" if ok
+        Status.set("✅ ly 已安装 / installed" if ok
                    else "❌ 安装失败 / install failed")
         return ok
 
     @classmethod
     def enable(cls):
-        def check_bins():
-            missing = [b for b in ("/usr/bin/regreet", "/usr/bin/cage")
-                       if not os.path.exists(b)]
-            if missing:
-                return False, "缺少 " + ", ".join(missing) + "（先执行上一步）"
+        def check_conf():
+            if not os.path.isfile(LY_CONF):
+                return False, "缺少 /etc/ly/config.ini（先跑上一步安装）/ config missing"
             return True
 
-        def write_greetd():
-            ok, err = _write(GREETD_CONF, GREETD_TEMPLATE)
-            return ok, Shell.brief(err)
+        def write_art():
+            """生成 KamiDream 艺术字并装到 /etc/ly/kamidream.dur。"""
+            try:
+                data = _kamidream_dur()
+            except (OSError, ValueError) as exc:
+                return False, f"生成艺术字失败 / render failed: {exc}"
+            tmp = os.path.join(tempfile.gettempdir(), "kamidream.dur")
+            try:
+                with open(tmp, "wb") as fh:
+                    fh.write(data)
+            except OSError as exc:
+                return False, str(exc)
+            ok, out = Shell.sudo(f"install -Dm644 {tmp} {DUR_PATH}")
+            return ok, Shell.brief(out)
 
-        def write_regreet():
-            parts = []
-            if os.path.isfile(BACKGROUND):
-                parts.append(f'[background]\npath = "{BACKGROUND}"\nfit = "Cover"\n')
-            # 白色半透明玻璃元素需要深色 GTK 基底，否则未显式上色的控件会变成深字浅底
-            parts.append("[GTK]\napplication_prefer_dark_theme = true\n")
-            ok, err = _write(REGREET_CONF, "\n".join(parts))
-            return ok, Shell.brief(err)
+        def write_theme():
+            ok, cur = Shell.sudo_capture(f"cat {LY_CONF}")
+            if not ok or not cur.strip():
+                return False, "无法读取 /etc/ly/config.ini / cannot read config"
+            text = cur
+            try:
+                box_v = int(_ini_get(cur, "margin_box_v", "1"))
+            except ValueError:
+                box_v = 1
+            rows, _ = _layout(box_v)
+            missing = []
+            for key, value in _theme(rows, box_v):
+                text, hit = _ini_set(text, key, value)
+                if not hit:
+                    missing.append(key)
+            okw, errw = _write(LY_CONF, text)
+            if not okw:
+                return False, Shell.brief(errw)
+            if missing:
+                return True, "跳过未知键 / unknown keys: " + ", ".join(missing)
+            return True
 
-        def write_css():
-            # 已存在且不是 ArchInit 生成的文件时，保留用户自己的样式
-            if os.path.exists(REGREET_CSS) and not Shell.ok(f"grep -q ArchInit {REGREET_CSS}"):
-                return True, ""
-            ok, err = _write(REGREET_CSS, render_css())
-            return ok, Shell.brief(err)
+        def tune_console():
+            """放大控制台字体（艺术字/登录框跟着变大）并改调色板（写进 startup.sh）。"""
+            width = _screen_mode()[0]
+            n = _font_doublings(width)
+            ok, cur = Shell.sudo_capture(f"cat {LY_STARTUP}")
+            text = cur if ok else "#!/bin/sh\n"
+            text = _strip_block(text, FONT_BEGIN, FONT_END)
+            text = _strip_block(text, PALETTE_BEGIN, PALETTE_END)
+            text = text.rstrip("\n") + "\n\n"
+            if n:
+                text += (f"{FONT_BEGIN}\n"
+                         f"# 屏幕宽 {width}px -> 控制台字体放大 {n} 次（默认 8x16）\n"
+                         "if command -v setfont >/dev/null 2>&1; then\n"
+                         "    setfont -16 2>/dev/null\n"
+                         "    i=0\n"
+                         f"    while [ $i -lt {n} ]; do setfont -d 2>/dev/null || break;"
+                         " i=$((i+1)); done\n"
+                         "fi\n"
+                         f"{FONT_END}\n")
+            text += (f"{PALETTE_BEGIN}\n"
+                     "# 12 号（亮蓝）-> Kami 淡蓝，13 号（亮品红）-> Dream 淡粉；\n"
+                     "# 这样 16 色 TTY 也能画出带颜色的 Character art。\n"
+                     f"{PALETTE_BLOCK}"
+                     f"{PALETTE_END}\n")
+            okw, errw = _write(LY_STARTUP, text)
+            if not okw:
+                return False, Shell.brief(errw)
+            # 文件是 ly 的 start_cmd，必须可执行（新建时 tee 会给 644）
+            okc, outc = Shell.sudo(f"chmod 755 {LY_STARTUP}")
+            return okc, Shell.brief(outc)
+
+        def drop_old_font_unit():
+            """删掉之前试过的“关机复位字体”单元（它会造成先大后小）。"""
+            if not os.path.exists(OLD_FONT_UNIT_PATH):
+                return True
+            Shell.sudo(f"systemctl disable {OLD_FONT_UNIT}")
+            ok, out = Shell.sudo(f"rm -f {OLD_FONT_UNIT_PATH}")
+            Shell.sudo("systemctl daemon-reload")
+            return ok, Shell.brief(out)
 
         def switch_service():
-            return enable_greetd()
+            ok, msg = enable_dm(LY_UNIT)
+            if not ok:
+                return False, msg
+            # tty1 上的 getty 会和 ly 抢屏幕，禁用掉
+            if Shell.ok("systemctl is-enabled getty@tty1"):
+                Shell.sudo("systemctl disable getty@tty1")
+            return True
 
         def verify():
-            if not Shell.ok(f"grep -q regreet {GREETD_CONF}"):
-                return False, "greetd 配置未写入 / config missing"
-            if not Shell.ok("systemctl is-enabled greetd"):
-                return False, "greetd 未设为开机启动 / not enabled"
+            if not Shell.ok(f"grep -q '^animation = dur_file' {LY_CONF}"):
+                return False, "动画未设为 dur_file / animation not set"
+            if not Shell.ok(f"test -f {DUR_PATH}"):
+                return False, f"缺少 {DUR_PATH} / art file missing"
+            if not Shell.ok(f"grep -q '{PALETTE_BEGIN}' {LY_STARTUP}"):
+                return False, "调色板脚本未写入 / palette hook missing"
+            if not Shell.ok(f"systemctl is-enabled {LY_UNIT}"):
+                return False, "ly 未设为开机启动 / not enabled"
             return True
 
         ok = TaskView.run("登录管理器 · 配置并启用 / Configure & enable", [
-            ("检查 regreet / cage 是否可执行", check_bins),
-            ("准备登录背景（可选）/ Prepare background", ensure_background),
-            (f"写入 {GREETD_CONF}", write_greetd),
-            (f"写入 {REGREET_CONF}（背景 + 深色）", write_regreet),
-            (f"写入 {REGREET_CSS}", write_css),
-            ("启用 greetd、停用 lightdm / switch service", switch_service),
+            ("检查 /etc/ly/config.ini", check_conf),
+            ("生成 KamiDream 艺术字 / render art", write_art),
+            ("写入主题（dur_file + 淡蓝边框 + 时钟）/ write theme", write_theme),
+            ("调色板 + 放大字体 / console font & palette", tune_console),
+            ("清理旧的关机字体单元 / drop old font unit", drop_old_font_unit),
+            ("启用 ly、停用其它登录器 / switch service", switch_service),
             ("校验配置 / verify", verify),
         ])
-        Status.set("✅ 已启用 greetd + ReGreet，重启后生效 / reboot to apply" if ok
+        Status.set("✅ 已启用 ly，重启后生效 / reboot to apply" if ok
                    else "❌ 启用失败 / failed")
         return ok
 
     @classmethod
-    def keyring(cls):
-        def ensure_pkg():
-            if Shell.installed("gnome-keyring"):
-                return True
-            ok, out = Shell.pacman("gnome-keyring")
-            return ok, Shell.brief(out)
+    def info_text(cls):
+        """改登录框上方的信息行（config.ini 的 initial_info_text，默认是主机名）。"""
+        ok, cur = Shell.sudo_capture(f"cat {LY_CONF}")
+        current = _ini_get(cur if ok else "", "initial_info_text", "null")
+        res = Picker.prompt(
+            "登录信息行 / Info line",
+            initial="" if current in ("null", "") else current,
+            subtitle="显示在登录框上方；留空保存则恢复为主机名 · Enter 保存 · Esc 取消 / "
+                     "shown above the box; save empty to fall back to the hostname")
+        if res is None:
+            return CANCELLED
 
-        def patch():
-            if not os.path.exists(PAM_MODULE):
-                return False, "缺少 pam_gnome_keyring.so（先装 gnome-keyring）"
-            # 必须拿完整文件内容；Shell.sudo 在面板里只回最后一行
-            ok, cur = Shell.sudo_capture(f"cat {PAM_GREETD}")
-            if not ok or not cur.strip():
-                return False, "无法读取 /etc/pam.d/greetd"
-            if "auth" not in cur or "session" not in cur:
-                return False, "PAM 内容读取不完整 / incomplete read"
-            if "pam_gnome_keyring" in cur:
-                return True  # 已经配过（或用户自己加的），不重复写
-            if not Shell.ok(f"test -e {PAM_BACKUP}"):
-                okb, errb = Shell.sudo_capture(f"cp -an {PAM_GREETD} {PAM_BACKUP}")
-                if not okb:
-                    return False, Shell.brief(errb)
-            body = cur if cur.endswith("\n") else cur + "\n"
-            okw, errw = _write(PAM_GREETD, body + PAM_KEYRING_LINES)
-            if not okw:
-                return False, Shell.brief(errw)
-            # 写完立刻回读：内容不对就回滚，避免把 PAM 写坏导致登录不上
-            okr, now = Shell.sudo_capture(f"cat {PAM_GREETD}")
-            if (not okr or now.count("pam_gnome_keyring.so") < 2
-                    or "auth" not in now or "session" not in now):
-                # 备份要么本次刚做，要么之前就有，直接用它回滚
-                Shell.sudo(f"cp -f {PAM_BACKUP} {PAM_GREETD}")
-                return False, "写入后校验失败，已回滚 / rolled back"
+        text = res.strip()
+        ok2, cur2 = Shell.sudo_capture(f"cat {LY_CONF}")
+        if not ok2 or not cur2.strip():
+            Status.set("❌ 无法读取 /etc/ly/config.ini")
+            return False
+        new, hit = _ini_set(cur2, "initial_info_text", text if text else "null")
+        if not hit:
+            Status.set("❌ config.ini 里没有 initial_info_text 键 / key missing")
+            return False
+        okw, errw = _write(LY_CONF, new)
+        if okw:
+            Status.set("✅ 信息行已更新，重新登录生效 / updated — applies at next logout")
             return True
-
-        def verify():
-            ok, cur = Shell.sudo_capture(f"cat {PAM_GREETD}")
-            if not ok:
-                return False, "无法读取 /etc/pam.d/greetd"
-            if cur.count("pam_gnome_keyring.so") < 2:
-                return False, "PAM 里缺少 pam_gnome_keyring 行 / lines missing"
-            if "auth" not in cur or "session" not in cur:
-                return False, "PAM 内容不完整 / incomplete PAM config"
-            return True
-
-        ok = TaskView.run("登录管理器 · 解锁密钥环 / Unlock keyring at login", [
-            ("确认 gnome-keyring 已安装 / ensure gnome-keyring", ensure_pkg),
-            (f"写入 {PAM_GREETD} / patch PAM", patch),
-            ("校验 / verify", verify),
-        ])
-        Status.set("✅ 密钥环将随登录自动解锁，重启后生效 / keyring unlocks at login — reboot to apply"
-                   if ok else "❌ 密钥环自动解锁配置失败 / keyring unlock setup failed")
-        return ok
-
-    @classmethod
-    def background(cls):
-        """更换登录背景图：输入路径 → 拷到 /etc/greetd/background.png 并更新配置。"""
-        subtitle = ("输入图片完整路径，按 Tab 或 Enter 确认 · Esc 取消 / "
-                    "type the image path, Tab or Enter to confirm · Esc to cancel")
-        notice = ""
-        source = None
-        while source is None:
-            res = Picker.choose("更换登录背景图 / Change login background", [],
-                                allow_free=True, subtitle=subtitle, notice=notice)
-            if not isinstance(res, FreeText):
-                return CANCELLED
-            text = os.path.expanduser(str(res).strip().strip("'\""))
-            if not text:
-                notice = "⚠️  路径为空 / empty path"
-                continue
-            if not os.path.isfile(text):
-                notice = f"⚠️  找不到这张图 / not a file: {text}"
-                continue
-            source = text
-
-        ok, msg = set_background(source)
-        if ok:
-            Status.set(f"✅ 登录背景已换成 {os.path.basename(source)}，注销后生效 / log out to apply")
-            return True
-        Status.set(f"❌ 登录背景更换失败 / failed: {msg}")
+        Status.set(f"❌ 写入失败 / failed: {Shell.brief(errw)}")
         return False

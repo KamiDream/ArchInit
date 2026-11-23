@@ -64,8 +64,8 @@ python3 archinit.py
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
-> - **🔐 登录管理器 / Login Manager**：greetd + ReGreet（安装、配置启用、更换背景图、解锁密钥环）
-> - **🩹 修补工具 / Patch Tools**：UU 加速器、XDG 转英文、Fcitx5 环境变量、卸除 LightDM
+> - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
+> - **🩹 修补工具 / Patch Tools**：UU 加速器、XDG 转英文、Fcitx5 环境变量、卸除 LightDM、只保留 ly、登录失败锁定
 > - **🔀 应用后端切换 / App Backend Toggle**：选择应用（列表或直接输入命令）并选平台启动
 >
 > Eight categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved):
@@ -74,8 +74,8 @@ python3 archinit.py
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
-> - **Login Manager**: greetd + ReGreet (install, configure & enable, change background, keyring unlock)
-> - **Patch Tools**: UU Accelerator, XDG dirs to English, Fcitx5 env vars, remove LightDM
+> - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
+> - **Patch Tools**: UU Accelerator, XDG dirs to English, Fcitx5 env vars, remove LightDM, keep ly only, faillock limits
 > - **App Backend Toggle**: Pick an app (from the list or by typing a command) and launch it on a chosen backend
 >
 > 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「修补工具」「应用后端切换」。
@@ -252,60 +252,57 @@ python3 archinit.py
 | 🎨 调整背景透明度 / Adjust opacity | 弹出光标列表（↑/↓ 选择，当前值预先高亮）：`0.6` / `0.7` / `0.8`（默认）/ `0.9` / `1.0`，Esc 取消；选中后自动更新 `~/.config/kitty/kitty.conf` / Opens a cursor list (↑/↓, current value pre-highlighted): `0.6`/`0.7`/`0.8` (default)/`0.9`/`1.0`, Esc to cancel; updates `~/.config/kitty/kitty.conf` |
 
 ---
-### 🔐 登录管理器 / Login Manager（greetd + ReGreet）
+### 🔐 登录管理器 / Login Manager（ly）
 
-> 对应 `archinit.py` 主菜单「登录管理器 / Login Manager（greetd + ReGreet）」分类；实现见 [`ZClass/steps/login_manager.py`](ZClass/steps/login_manager.py)。
-> Maps to the "Login Manager" category in `archinit.py`; implementation in [`ZClass/steps/login_manager.py`](ZClass/steps/login_manager.py).
+> 对应 `archinit.py` 主菜单「登录管理器 / Login Manager（ly）」分类；实现见 [`ZClass/steps/login_manager.py`](ZClass/steps/login_manager.py)。
+> Maps to the "Login Manager (ly)" category in `archinit.py`; implementation in [`ZClass/steps/login_manager.py`](ZClass/steps/login_manager.py).
 >
-> 用 greetd + ReGreet 替代 LightDM：ReGreet 是 GTK4/Wayland 登录器，需要一个合成器承载，这里按上游推荐用 **cage**；会话列表直接读 `/usr/share/wayland-sessions`（你这台机器目前只有 Niri）。整套不依赖 webkit2gtk，主题也不会因为 WebKit 升级而失效。
-> Replaces LightDM with greetd + ReGreet: a GTK4/Wayland greeter hosted by **cage** (upstream's recommended setup). Sessions come from `/usr/share/wayland-sessions` (only Niri on this machine). Nothing depends on webkit2gtk anymore.
+> ly 是跑在 TTY 上的 TUI 显示管理器：依赖只有 `pam` / `libxcb`，包里就一个二进制，支持 24-bit 真彩、`.dur` 字符画动画、会话列表和关机/重启快捷键。配置文件 `/etc/ly/config.ini`，服务是模板单元 `ly@ttyN.service`。本工具用 **`.dur` 字符画**把 `KamiDream` 写成块字符艺术字（`Kami` 淡蓝、`Dream` 淡粉），居中放在登录框上方。
+> ly is a TUI display manager on the TTY: only `pam` / `libxcb`, a single binary, 24-bit color, `.dur` character-art animations, session list and power keys. Config: `/etc/ly/config.ini`; service: `ly@ttyN.service`. This tool renders **`KamiDream` as block-letter art via a `.dur` file** (light blue `Kami`, light pink `Dream`), centered above the login box.
 >
-> ⚠️ 换了登录器就可能把自己关在门外：启用前请确认 `regreet` / `cage` 可执行。出问题就在 TTY（`Ctrl+Alt+F2`）里排查：
-> `journalctl -u greetd -b -e` 看错误；配置坏了可以 `sudo systemctl disable greetd` 先停用，修好 `/etc/greetd/config.toml` 再启用。LightDM 已不再作为方案，需要装回时用 `sudo pacman -S lightdm lightdm-gtk-greeter`（本工具不再提供回退步骤）。
-> ⚠️ Switching the greeter can lock you out: verify `regreet` / `cage` run first. If it breaks, use a TTY (`Ctrl+Alt+F2`): `journalctl -u greetd -b -e`, or `sudo systemctl disable greetd` and fix `/etc/greetd/config.toml`. LightDM is no longer part of this tool; install `lightdm lightdm-gtk-greeter` manually if you ever need it back.
+> ⚠️ 换登录器有把自己关在门外的风险：启用前确认 `ly@tty1` 起得来。出问题时在 TTY 里 `sudo systemctl disable ly@tty1` 再启用其它登录器，或看 `journalctl -u ly@tty1 -b -e`。
+> ⚠️ Switching greeters can lock you out: make sure `ly@tty1` starts. If it breaks, use a TTY, `sudo systemctl disable ly@tty1`, then enable another greeter, or check `journalctl -u ly@tty1 -b -e`.
 
-#### Step 1: 安装 greetd + ReGreet / Install
+#### Step 1: 安装 ly / Install ly
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 安装三个包 / Install packages | `greetd greetd-regreet cage`（ReGreet 的 GTK4 / GStreamer / AccountsService 依赖由包自动拉取）/ Installs `greetd greetd-regreet cage` (GTK4/GStreamer/AccountsService deps are pulled automatically) |
+| 📦 安装 ly / Install ly | `pacman -S ly`（同时生成 `/etc/ly/config.ini`）/ Installs `ly` and creates the config file |
 
 #### Step 2: 配置并启用 / Configure & enable
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| ✅ 检查可执行文件 / Check binaries | `/usr/bin/regreet`、`/usr/bin/cage` 缺失则中止（先跑 Step 1）/ Aborts when either binary is missing |
-| ⚙️ `/etc/greetd/config.toml` | 写入 `[terminal] vt = 1` 与 `[default_session] command = "dbus-run-session cage -s -mlast -d -- regreet"`、`user = "greeter"`（`-s` 保留 VT 切换，`-mlast` 只用最后接入的显示器，`-d` 不要客户端装饰）/ Writes the terminal + default session (`cage -s -mlast -d -- regreet`) |
-| 🖼️ 准备登录背景 / Prepare background | 把 KamiDream 背景图从 `lightdm-webkit` 主题目录拷到 `/etc/greetd/background.png`（已存在则跳过）；之后卸掉 LightDM 也不会丢壁纸 / Copies the KamiDream background to `/etc/greetd/background.png` (skipped when present), so removing LightDM later won't break the greeter |
-| 🖼️ `/etc/greetd/regreet.toml` | 背景指向 `/etc/greetd/background.png`（`fit = "Cover"`），GTK 基底用深色变体（`application_prefer_dark_theme = true`）；背景不存在时只写 GTK 设置 / Points the background at `/etc/greetd/background.png` with `fit = "Cover"` and selects the **dark** GTK base variant; only the GTK settings are written when the image is missing |
-| 🎨 `/etc/greetd/regreet.css` | **照 LightDM KamiDream 主题对齐**的 GTK4 样式表：白色半透明玻璃卡片 / 顶栏（时钟字号最大、加粗）/ 下拉层、白字 + 淡蓝强调色 `#4fc3f7`（直接取自主题 `css/style.css` 的 `--accent`）、**长方形输入框（与 User 下拉框同尺寸同风格）**、6–18px 圆角、4px 细白滚动条、错误色 `#ef5350`；**用户名切换、会话选择、右侧按钮与密码框同一套玻璃底**（规避 GTK 深色主题的黑底）；**尺寸与字号按主屏物理分辨率自动换算**（cage 不设缩放，登录器看到的就是物理分辨率；以 1645 宽为基准、限制在 0.8–1.35 倍，卡片宽 / 内边距 / 输入框 / 按钮 / 各档字号都随之缩放）；已存在的非 ArchInit 样式会被保留以尊重自定义 / GTK4 stylesheet **matching the LightDM KamiDream theme**: white translucent glass card / clock (largest font, semibold) / dropdown, white text with the theme's `#4fc3f7` accent, **rectangular inputs matching the User dropdown (same size and style)**, 6–18px radii, 4px white scrollbar and `#ef5350` error color; the **user switcher, session selector and side buttons share the same glass background as the password field** (so GTK's dark defaults never show through); **sizes and font sizes are derived from the primary display's physical resolution** (cage does no scaling, so the greeter sees the physical size; based on 1645 wide, clamped to 0.8–1.35× — card width, paddings, inputs, buttons and every font size scale together); a pre-existing non-ArchInit stylesheet is left untouched |
-| 🔀 切换服务 / Switch services | **先** `systemctl disable lightdm`（`display-manager.service` 软链全局只能指向一个 DM，lightdm 占着它时 `enable greetd` 会报 `File '/etc/systemd/system/display-manager.service' already exists`），**再** `systemctl enable greetd`；启用失败会把 lightdm 重新启用回去，避免开机没有登录器。最后校验 `greetd` 已启用、配置里含 `regreet` / Disables lightdm **first** (the `display-manager.service` symlink can only point at one DM, so `enable greetd` fails with `File ... already exists` while lightdm owns it), **then** enables greetd; on failure lightdm is re-enabled so the machine never boots without a greeter |
+| 🅰️ 生成艺术字 / Render art | 内置 5×7 点阵，每个点阵像素 = **2 格宽 × 1 格高**（字体放大后字符格是 16×32、比例仍为 1:2，2×1 格才是一个正方形像素）→ **106×7** 块字符 = 1696×224px。`Kami` 用 256 色号 **63**（#5F5FFF 亮蓝）、`Dream` 用 **206**（#FF5FD7 亮品红），gzip + JSON 写到 `/etc/ly/kamidream.dur`。注意 dur 里 `colorMap` 的维度是 **`[x][y]`**（和 `contents` 的 `[y][x]` 转置），写反会让 ly 越界 panic / Renders `KamiDream` at 106×7 cells with each dot 2 cells wide by 1 tall (cells are 1:2, so that is a square dot); `Kami` uses 256-colour 63 (#5F5FFF), `Dream` 206 (#FF5FD7). `colorMap` is `[x][y]` (transposed vs `contents`) — getting it wrong panics ly |
+| ⚙️ 写入主题 / Write theme | 改 `/etc/ly/config.ini`：`animation = dur_file`、`dur_file_path = /etc/ly/kamidream.dur`、`dur_offset_alignment = topcenter`、`dur_y_offset` 按屏幕**现场计算**（见下）、`hide_version_string = true`（左上角的版本号会压住艺术字）、`full_color = true`（8 色模式下 256 色 dur 会被拒绝）、`blank_box = true`、`border_fg = 0x0087AFFF`（淡蓝边框）、`box_title = null`（艺术字已占位）、`clock = %H:%M`。**只改已存在的键** / Sets `animation = dur_file` + path, a **computed** `dur_y_offset`, hides the version string, forces `full_color`, sets the blue border and the clock — **only existing keys** are touched |
+| 🎨 字体 + 调色板 / Font & palette | 按主屏宽度放大控制台字体：≤2200px 保持默认（8x16）、≤3400px 放大 1 次（16x32）、更大放大 2 次；同时往 `/etc/ly/startup.sh` 写两段**带标记、幂等**的脚本：① 先 `setfont -16` 再 `setfont -d` N 次；② 用 `printf '\033]Pc…\033]Pd…' > /dev/tty` 把控制台调色板 **12 号（亮蓝）/ 13 号（亮品红）** 改成品牌色 `#87AFFF` / `#D75F87` / Scales the console font with the display width (≤2200px keeps 8x16, ≤3400px doubles once, larger twice) and writes two marked, idempotent blocks into `/etc/ly/startup.sh`: `setfont -16` then `setfont -d` N times, plus an OSC `P` palette write for slots 12/13 |
+| 🧹 清理旧单元 / Drop old unit | 删掉之前试过的 `archinit-console-font.service`（它会在关机时改字体，造成“先大后小”）/ Removes the earlier `archinit-console-font.service`, whose shutdown font reset caused a big-then-small flash |
+| 🔀 切换服务 / Switch service | 先 `disable` 其它登录器（lightdm / greetd / sddm / gdm），再 `systemctl enable ly@tty1`（失败会回滚）；随后检查 `display-manager.service` 软链，还指着旧登录器就删掉。顺带 `disable getty@tty1`，避免它和 ly 抢屏 / Disables rival DMs, enables `ly@tty1` (rolls back on failure), then drops a stale `display-manager.service` link; also disables `getty@tty1` |
+| ✅ 校验 / Verify | 确认 `animation = dur_file`、`/etc/ly/kamidream.dur` 存在、`startup.sh` 里有调色板块且 `ly@tty1` 已启用 / Confirms the animation, the art file, the palette hook and the enabled login unit |
 
-#### Step 3: 更换登录背景图 / Change Login Background
+> ⚠️ TTY 只有 **16 色调色板**，ly 虽然按 24-bit 发色，内核会把 `38;2;r;g;b` 就近量化到最近的一格（日志里 `termbox2 set to 24-bit color output mode` 可确认 ly 一侧是对的）。所以艺术字故意用亮蓝 / 亮品红，让它在默认调色板和改写后的调色板里都稳定落到 12 / 13 号，再把这两格改成品牌色；直接写品牌色会被量化成 7 号浅灰（看起来发白）。
+> ⚠️ A TTY has only a **16-colour palette**: ly does emit 24-bit colours, but the kernel quantises `38;2;r;g;b` to the nearest palette slot (the log line `termbox2 set to 24-bit color output mode` shows ly's side is fine). That's why the art uses bright blue / bright magenta — they land on slots 12/13 under both the default and the patched palette, and those two slots are then redefined to the brand colours. Using the brand colours directly quantises to slot 7 (light grey, i.e. "white").
+>
+> ⚠️ **控制台字体是被放大的**（`setfont -d`），所以艺术字和登录框都大一号。代价：字体是 VT 的属性、会一直留到重启 —— 开机日志是小字、关机日志是大字。试过“关机时复位字体”，但不管是`shutdown.target` 一开始就改（那时 VT 在 `KD_GRAPHICS`，`dummycon` 的字体 ioctl 是空实现，什么都不发生）还是等会话退完再改（会看到“先大后小”），都不理想，所以已弃用、步骤会把它清掉。
+> ⚠️ **The console font is doubled** (`setfont -d`), so both the art and the login box are one size bigger. Trade-off: the font belongs to the VT and sticks until reboot, so boot logs are small while shutdown logs are big. A shutdown-time reset was tried and dropped: resetting as soon as `shutdown.target` activates does nothing (the VT is in `KD_GRAPHICS` and `dummycon` ignores font ioctls) and resetting after the session exits makes the font visibly jump from big to small. The configure step removes that leftover unit.
+>
+> ⚠️ dur 文件的 `colorMap` 维度必须是 `[x][y]`（外层列、内层行），和 `contents` 的 `[y][x]` 相反；写反会让 ly 1.4.1 越界直接 core dump（日志停在 `screen resolution is ...` 之后）。怀疑时先在别的 tty 试：`sudo systemctl start ly@tty3` 再 `journalctl -u ly@tty3 -b -e`。
+> ⚠️ In a `.dur` file `colorMap` must be `[x][y]` (outer columns, inner lines) — the transpose of `contents`; otherwise ly 1.4.1 reads out of bounds and core dumps. Test on another TTY first: `sudo systemctl start ly@tty3`, then `journalctl -u ly@tty3 -b -e`.
+>
+> 想换位置：`dur_offset_alignment`（`topcenter` / `center` / `bottomleft` …）+ `dur_x_offset` / `dur_y_offset`；不需要艺术字就设 `animation = none` 并把 `box_title` 设为文字。
+> Move it with `dur_offset_alignment` and the offsets; drop the art with `animation = none` and set `box_title` instead.
+>
+> `dur_y_offset` 的算法：ly 把登录框垂直居中，框高 = `7 + 2 * margin_box_v`（默认 9），所以框顶 = `(屏幕行数 - 框高) / 2`，艺术字顶 = `(框顶 - 7) / 2 + 1`（`+1` 就是“上边缘与登录框之间、中间偏下一点”）。屏幕行数 = 物理高度 / 字符格高度（8×16 放大 N 次 → `16 * 2^N`）。例：2880×1800 放大 1 次 → 56 行，框顶 23，`dur_y_offset = 9`。
+> How `dur_y_offset` is computed: ly centres the box vertically, box height is `7 + 2 * margin_box_v` (9 by default), so box top = `(rows - box height) / 2` and art top = `(box top - 7) / 2 + 1` (the `+1` is the "slightly below the middle of the gap" part). Rows = physical height / cell height (`16 * 2^N` after N font doublings). E.g. 2880×1800 with one doubling → 56 rows, box top 23, `dur_y_offset = 9`.
 
-> 登录器背景就是 `/etc/greetd/background.png`；这一步换成你指定的图片，并保证 `regreet.toml` 指向它。
-> The greeter background is just `/etc/greetd/background.png`; this step replaces it with an image you type and keeps `regreet.toml` pointing at it.
+#### Step 3: 登录信息行 / Info Line Text
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| ⌨️ 输入图片路径 / Enter image path | 弹出输入框（直接打字），`Tab` 或 `Enter` 确认、`Esc` 取消；支持 `~` 展开 / Type the path, `Tab`/`Enter` to confirm, `Esc` to cancel; `~` is expanded |
-| ✅ 校验 / Validate | 路径不是文件时留在输入框并给黄色提示，不会动现有背景 / Stays in the prompt with a notice when the path is not a file |
-| 📦 复制并授权 / Copy & set mode | 以 root `install -Dm644` 到 `/etc/greetd/background.png`，`greeter` 用户一定读得到（图片放自己家目录也行）/ Copies as root with mode 644 so the `greeter` user can read it, even from your home |
-| ⚙️ `/etc/greetd/regreet.toml` | 只改 `[background] path` 一行；段不存在则补上（`fit = "Cover"`），其余配置原样保留 / Only rewrites the `path` line (adds the section when missing); everything else is kept |
+| ⌨️ 编辑文字 / Edit text | 单行输入框（预填当前 `initial_info_text`），`Enter` 保存、`Esc` 取消；**留空保存则恢复成主机名**（写回 `null`）/ Single-line prompt pre-filled with the current value; saving an empty string restores the hostname (`null`) |
 
-> 生效：**注销**（退出 niri 后 greetd 会重新拉起登录器）或重启。想完整显示整张图就把 `fit` 改成 `Contain`，拉伸填满用 `Fill`。
-> Apply by logging out (greetd restarts the greeter) or rebooting. Use `fit = "Contain"` for letterboxing or `"Fill"` to stretch.
-
-#### Step 4: 解锁密钥环 / Unlock Keyring at Login
-
-| 操作 / Action | 说明 / Description |
-| --- | --- |
-| 🔑 检查依赖 / Check deps | `gnome-keyring` 未安装时自动装；`/usr/lib/security/pam_gnome_keyring.so` 缺失则中止 / Installs `gnome-keyring` when missing, aborts if the PAM module is absent |
-| 📝 写入 `/etc/pam.d/greetd` | 追加 `-auth optional pam_gnome_keyring.so` 与 `-session optional pam_gnome_keyring.so auto_start`（放在 `include` 之后，等 `pam_systemd` 建好 `/run/user/<uid>`）；首次写入前备份为 `/etc/pam.d/greetd.archinit.bak`，已含该模块则不重复写 / Appends the two `pam_gnome_keyring` lines after the includes, backs up to `.archinit.bak` once, and skips when already present |
-| ✅ 校验 / Verify | 文件中必须出现两次 `pam_gnome_keyring.so`（auth + session）/ The file must mention `pam_gnome_keyring.so` twice |
-
-> 为什么需要这步：LightDM 的 `/etc/pam.d/lightdm` 自带 `pam_gnome_keyring.so`，登录时密码顺手把「登录密钥环」解锁了；`greetd` 的 PAM 栈（`system-local-login`）没有它，所以换成 greetd 后每次开机都会弹「输入密钥环密码」。补上这两行即可恢复开机免输。
-> Why this step: LightDM's PAM file ships `pam_gnome_keyring.so`, so the login password also unlocks the *login* keyring; greetd's stack (`system-local-login`) doesn't include it, hence the keyring prompt on every boot. These two lines restore it.
+> 密钥环不用额外配置：ly 自带的 `/etc/pam.d/ly` 已经包含 `pam_gnome_keyring`（auth + session `auto_start`）。
+> No keyring step needed: ly's own PAM file already ships `pam_gnome_keyring`.
 
 ---
 
@@ -353,20 +350,52 @@ python3 archinit.py
 
 #### Step 4: 卸除 LightDM / Remove LightDM
 
-> 顺序说明：先跑「登录管理器 → 安装」+「配置并启用」（后者会自己 `enable greetd` 并停用 lightdm），再来卸除。**不需要先手动停 LightDM** —— 这一步自己会 `systemctl disable lightdm` 后再卸载；如果 greetd 已装好也配好了、只是没启用，这里会顺手帮你启用。greetd 没装或没配置时才中止。
-> Order: run Login Manager → Install, then Configure & enable (it enables greetd and disables lightdm itself), then remove. **You never have to stop LightDM manually** — this step disables it right before uninstalling; if greetd is installed and configured but not yet enabled, it enables it here. It only aborts when greetd is missing or not configured.
+> 顺序说明：先跑「登录管理器 → 安装 ly」+「配置并启用」（后者会 `enable ly@tty1` 并停用其它登录器），再来卸除。**不需要先手动停 LightDM** —— 这一步自己会 `systemctl disable lightdm` 后再卸载；只有系统上一个登录管理器都没启用时才中止。
+> Order: run Login Manager → Install ly, then Configure & enable (it enables `ly@tty1` and disables rivals), then remove. **You never have to stop LightDM manually** — this step disables it right before uninstalling; it only aborts when no greeter is enabled at all.
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| ✅ 确认/启用 greetd / Ensure greetd | 已启用直接过；已装好且写过 ReGreet 配置则顺手启用（内部**先 `disable lightdm` 让出 `display-manager.service`**，失败会回滚）；没装或没配置才中止（先跑「登录管理器」）/ Passes when enabled; otherwise enables it (disabling lightdm first to free `display-manager.service`, with rollback on failure); aborts only when greetd is missing or unconfigured |
-| 🖼️ 保留登录背景图 / Keep background | 确认 `/etc/greetd/background.png` 存在（缺了就从 KamiDream 主题目录拷一份），删主题目录后登录界面照样有壁纸 / Ensures `/etc/greetd/background.png` exists so the greeter keeps its wallpaper |
+| ✅ 确认已有登录器 / Another DM enabled | 检查 `ly@tty1` / `greetd` / `sddm` / `gdm` 是否有已启用的；一个都没有就中止（先跑「登录管理器」）/ Aborts unless one of `ly@tty1` / `greetd` / `sddm` / `gdm` is enabled |
 | ⏹️ 停用 lightdm / Disable service | `systemctl disable lightdm`（没装也不报错）/ No-op when not installed |
 | 🗑️ 卸载包 / Remove packages | 用 `pacman -Rns` 卸掉已安装的 `lightdm`、`lightdm-gtk-greeter`、`lightdm-webkit2-greeter` / Removes whichever of those packages are installed |
 | 🧹 清理目录 / Clean up | 删除 `/usr/share/lightdm-webkit`、`/usr/local/share/lightdm-webkit`、`/etc/lightdm` / Deletes those directories |
 | ✅ 校验 / Verify | 确认包已卸载、`lightdm` 不再设为开机启动 / Confirms the packages are gone and lightdm is no longer enabled |
 
-> 卸除后开机直接进 greetd + ReGreet。本工具不再管理 LightDM，需要装回时自己 `sudo pacman -S lightdm lightdm-gtk-greeter`。
-> After removal the boot goes straight to greetd + ReGreet. This tool no longer manages LightDM; install `lightdm lightdm-gtk-greeter` manually if you ever need it back.
+> 卸除后开机直接用「登录管理器」里的那套（ly / greetd / sddm…）。本工具不再管理 LightDM，需要装回时自己 `sudo pacman -S lightdm lightdm-gtk-greeter`。
+> After removal the boot goes to whatever the Login Manager category set up (ly / greetd / sddm...). This tool no longer manages LightDM; install `lightdm lightdm-gtk-greeter` manually if you ever need it back.
+
+#### Step 5: 只保留 ly / Keep ly Only
+
+> 只留 `ly@tty1`：停用并卸掉其它登录器，然后清掉它们留下的软链和配置。先跑「登录管理器 → 配置并启用」，否则本步会直接中止。
+> Keeps only `ly@tty1`: disables and uninstalls the other greeters, then removes their leftover symlink and config. Run Login Manager → Configure & enable first, otherwise this step aborts.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| ✅ 确认 ly 已启用 / ly enabled | `systemctl is-enabled ly@tty1`，没启用就中止 / Aborts unless `ly@tty1` is enabled |
+| ⏹️ 停用 + 清软链 / Disable & drop stale alias | `disable` 掉已启用的对手（lightdm / greetd / sddm / gdm），再删掉仍指向它们的 `display-manager.service` 软链 / Disables any enabled rival and removes a `display-manager.service` link still pointing at one |
+| 🗑️ 卸载包 / Remove packages | `pacman -Rns` 掉已安装的 `lightdm*` / `greetd` + `greetd-regreet` + `cage` / `sddm` / `gdm` / Uninstalls whichever rival packages are installed |
+| 🧹 清理目录 / Clean up | 删除 `/etc/lightdm`、`/etc/greetd` / Deletes those directories |
+| ✅ 校验 / Verify | 确认没有对手仍在 enabled / 已安装、软链不指向别人、`ly@tty1` 自启 / Confirms no rival is enabled or installed, the alias doesn't point elsewhere and ly is enabled |
+
+> ⚠️ 关键坑：`ly@.service` 上游没有 `Alias=display-manager.service`，所以 `systemctl enable ly@tty1` **不会**接管这张软链；而 `graphical.target` 带 `Wants=display-manager.service`。旧登录器的软链留着时，开机照样会按软链把它拉起来，两个登录器一起抢 tty1（`systemctl is-enabled greetd` 也还是 enabled）。停用旧登录器后再确认：`ls -l /etc/systemd/system/display-manager.service`。
+> ⚠️ Key trap: upstream `ly@.service` has no `Alias=display-manager.service`, so `systemctl enable ly@tty1` never takes over that symlink — while `graphical.target` has `Wants=display-manager.service`. With the old greeter's link still in place it gets pulled in anyway and both fight for tty1. Disable the old greeter, then check `ls -l /etc/systemd/system/display-manager.service`.
+>
+> 当前会话是旧登录器拉起的也没关系：卸包不会把正在跑的会话踢掉，重启后就只剩 ly 了。软链删空后 `systemctl status display-manager` 会显示 `not-found`，这是正常的 —— ly 靠 `multi-user.target` 拉起。
+> If your current session was started by the old greeter that's fine — removing the package doesn't kill a running session; after a reboot only ly remains. With no alias left, `systemctl status display-manager` reports `not-found` — that's expected, ly is pulled in by `multi-user.target`.
+
+#### Step 6: 登录失败锁定 / faillock Limits
+
+> Arch 的 `/etc/pam.d/system-auth` 默认启用 `pam_faillock`（`deny = 3` / `unlock_time = 600`）。登录界面点错三次密码就锁账号 10 分钟；因为 `sudo` 走同一套 PAM 栈，**锁住后 `sudo` 也会失败**。
+> Arch enables `pam_faillock` in `/etc/pam.d/system-auth` by default (`deny = 3`, `unlock_time = 600`). Three wrong passwords at the greeter lock the account for 10 minutes — and since `sudo` uses the same PAM stack, **`sudo` fails too**.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔓 清除失败记录 / Reset failures | `faillock --reset --user $(id -un)`，立刻解除当前锁定 / Clears the current user's failure counter |
+| ⚙️ 放宽阈值 / Relax thresholds | 先把 `/etc/security/faillock.conf` 备份成 `.archinit.bak`，再写入 `deny = 5`、`unlock_time = 120`、`fail_interval = 900` / Backs the file up, then writes the relaxed values |
+| ✅ 校验 / Verify | 确认 `deny = 5` 与 `unlock_time = 120` 已生效 / Confirms both lines are present |
+
+> 想回默认就把 `/etc/security/faillock.conf.archinit.bak` 拷回去；也可以自己改这两个值（`deny` 次数、`unlock_time` 秒数）。
+> Restore the backup to get the defaults back; both values can be edited by hand.
 
 ---
 
