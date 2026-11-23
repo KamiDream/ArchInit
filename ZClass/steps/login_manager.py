@@ -113,9 +113,10 @@ FONT_BEGIN = "# >>> ArchInit console font >>>"
 FONT_END = "# <<< ArchInit console font <<<"
 PALETTE_BEGIN = "# >>> ArchInit console palette >>>"
 PALETTE_END = "# <<< ArchInit console palette <<<"
-# 之前试过“关机时把字体复位”的单元，反而会出现“先大后小”，已弃用，留着清理
+# 早期两版留下的东西（关机复位字体单元 / 开机放大字体 drop-in），再跑一次配置步骤时清掉
 OLD_FONT_UNIT = "archinit-console-font.service"
 OLD_FONT_UNIT_PATH = "/etc/systemd/system/" + OLD_FONT_UNIT
+OLD_FONT_DROPIN_DIR = "/etc/systemd/system/systemd-vconsole-setup.service.d"
 
 # 写进 startup.sh：把 TTY 调色板 12/13 号换成品牌色。
 # OSC P 是 Linux 控制台改调色板的转义序列（ESC ] P n rrggbb），n 是十六进制的一位。
@@ -405,13 +406,18 @@ class LoginManagerSteps:
             return okc, Shell.brief(outc)
 
         def drop_old_font_unit():
-            """删掉之前试过的“关机复位字体”单元（它会造成先大后小）。"""
-            if not os.path.exists(OLD_FONT_UNIT_PATH):
-                return True
-            Shell.sudo(f"systemctl disable {OLD_FONT_UNIT}")
-            ok, out = Shell.sudo(f"rm -f {OLD_FONT_UNIT_PATH}")
-            Shell.sudo("systemctl daemon-reload")
-            return ok, Shell.brief(out)
+            """清掉早期两版留下的字体调节（关机复位单元 / 开机放大 drop-in）。"""
+            changed = False
+            if os.path.exists(OLD_FONT_UNIT_PATH):
+                Shell.sudo(f"systemctl disable {OLD_FONT_UNIT}")
+                Shell.sudo(f"rm -f {OLD_FONT_UNIT_PATH}")
+                changed = True
+            if os.path.isdir(OLD_FONT_DROPIN_DIR):
+                Shell.sudo(f"rm -rf {OLD_FONT_DROPIN_DIR}")
+                changed = True
+            if changed:
+                Shell.sudo("systemctl daemon-reload")
+            return True
 
         def switch_service():
             ok, msg = enable_dm(LY_UNIT)
@@ -438,7 +444,7 @@ class LoginManagerSteps:
             ("生成 KamiDream 艺术字 / render art", write_art),
             ("写入主题（dur_file + 淡蓝边框 + 时钟）/ write theme", write_theme),
             ("调色板 + 放大字体 / console font & palette", tune_console),
-            ("清理旧的关机字体单元 / drop old font unit", drop_old_font_unit),
+            ("清理旧的字体调节 / drop old font tweaks", drop_old_font_unit),
             ("启用 ly、停用其它登录器 / switch service", switch_service),
             ("校验配置 / verify", verify),
         ])
