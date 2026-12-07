@@ -152,8 +152,8 @@ class BasicSteps:
             ("添加 [archlinuxcn] 仓库 / add archlinuxcn repo", add_archlinuxcn),
             ("安装 archlinuxcn-keyring",
              lambda: Shell.pacman("archlinuxcn-keyring", "-Sy --needed --noconfirm")),
-            ("安装 base-devel / yay / paru / flclash",
-             lambda: Shell.pacman("base-devel yay paru flclash")),
+            ("安装 base-devel / yay / paru / clash-verge-rev",
+             lambda: Shell.pacman("base-devel yay paru clash-verge-rev")),
             ("系统更新 / system upgrade",
              lambda: Shell.pacman("", "-Syu --noconfirm")),
         ])

@@ -134,7 +134,7 @@ python3 archinit.py
 | 操作 / Action                           | 说明 / Description                                                                                                                                                            |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | ⚙️ 配置 pacman 源 / Configure pacman repos | 启用 `[multilib]`、添加 `[archlinuxcn]` 源（中科大、清华、哈工大、华为云镜像）/ Enable `[multilib]`, add `[archlinuxcn]` source |
-| 📦 安装 AUR 助手 / Install AUR helpers     | `base-devel`、`yay`、`paru`、`flclash` |
+| 📦 安装 AUR 助手 / Install AUR helpers     | `base-devel`、`yay`、`paru`、`clash-verge-rev` |
 
 #### Step 5: NTFS 增强工具 / NTFS Enhanced Tools
 
