@@ -60,11 +60,12 @@ symbol = "✘ "
 [directory]
 # 胶囊行是“╭╴ + 用户 + 目录 + 时间 + git”，整行超过终端宽度就会折行，
 # 折行处胶囊的左右半圆就会被截掉（看起来像两端消失），所以只留最后一级目录。
-format = " [](fg:directory)[  $path ]($style)[$read_only]($read_only_style)[](fg:directory)"
+# 注意：不要加 before_repo_root_style —— 设了它之后，在 git 仓库里 starship 会
+# 整个忽略下面的自定义 format（图标和两端半圆都没了）。
+format = " [](fg:directory)[  $path ]($style)[$read_only]($read_only_style)[](fg:directory)"
 truncation_length = 1
 style = "fg:text_color bg:directory"
 read_only_style = "fg:text_color bg:directory"
-before_repo_root_style = "fg:text_color bg:directory"
 truncation_symbol = "…/"
 truncate_to_repo = true
 read_only ="  "
