@@ -116,7 +116,6 @@ class BasicSteps:
              lambda: Shell.pacman("fastfetch fcitx5-im fcitx5-rime fuse2 vim firefox "
                                   "udisks2")),
             ("设 dux-files 为默认文件管理器 / set default file manager", default_fm),
-            ("安装归档工具 xarchiver + 7zip", lambda: Shell.pacman("xarchiver 7zip")),
             ("安装自动挂载 udiskie + gvfs 并启用服务 / auto-mounter", setup_udiskie),
             ("启用中文 locale（zh_CN.UTF-8）/ enable locale", set_locale),
             ("安装中文字体与 Nerd 字体 / CJK + Nerd fonts",
