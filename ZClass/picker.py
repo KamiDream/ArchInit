@@ -194,6 +194,123 @@ class TextPrompt:
                 pass
 
 
+def _wrap(s, cells):
+    """按显示宽度折行；保留原文，返回行列表。"""
+    lines = []
+    cur = []
+    used = 0
+    for ch in s:
+        cw = 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        if used + cw > cells and cur:
+            lines.append("".join(cur))
+            cur = []
+            used = 0
+        cur.append(ch)
+        used += cw
+    lines.append("".join(cur))
+    return lines or [""]
+
+
+class Notice:
+    """简单提示框：标题 + 多行消息 + 返回按钮（与 Picker 同主题，无过滤栏）。"""
+
+    PAIR = 20
+    PAIR_WARN = 21
+
+    def __init__(self, stdscr, title, lines, button="返回 / Back"):
+        self.stdscr = stdscr
+        self.title = title
+        self.lines = lines
+        self.button = button
+
+    def _init_colors(self):
+        if not curses.has_colors():
+            return
+        try:
+            curses.init_pair(self.PAIR, curses.COLOR_CYAN, -1)
+            curses.init_pair(self.PAIR_WARN, curses.COLOR_YELLOW, -1)
+            self.attr_sel = curses.color_pair(self.PAIR) | curses.A_REVERSE
+            self.attr_warn = curses.color_pair(self.PAIR_WARN) | curses.A_BOLD
+        except curses.error:
+            self.attr_sel = curses.A_REVERSE
+            self.attr_warn = curses.A_BOLD
+
+    def _attr_sel(self):
+        return getattr(self, "attr_sel", curses.A_REVERSE)
+
+    def _put(self, y, x, text, attr=0, maxcells=None, fill=False):
+        s = self.stdscr
+        h, w = s.getmaxyx()
+        if y < 0 or y >= h or x >= w - 1:
+            return
+        avail = w - 1 - x
+        if maxcells is not None:
+            avail = min(avail, maxcells)
+        if avail <= 0:
+            return
+        text, used = _trunc(text, avail)
+        if fill and used < avail:
+            text += " " * (avail - used)
+        try:
+            s.addstr(y, x, text, attr)
+        except curses.error:
+            pass
+
+    def _draw(self):
+        s = self.stdscr
+        s.erase()
+        h, w = s.getmaxyx()
+        if h < 6 or w < 30:
+            self._put(0, 0, "窗口太小 / Terminal too small (need >= 30x6)", curses.A_BOLD)
+            s.refresh()
+            return
+        y = 0
+        if self.title:
+            self._put(y, 1, self.title, curses.A_BOLD)
+            y += 1
+        for x in range(w - 1):
+            self._put(y, x, "─")
+        y += 1
+        for raw in self.lines:
+            for line in _wrap(raw, max(10, w - 4)):
+                self._put(y, 1, line)
+                y += 1
+        y += 1
+        self._put(y, 0, f" ▸ {self.button}", self._attr_sel(), maxcells=w - 1, fill=True)
+        footer_y = h - 2
+        self._put(footer_y, 0, "═" * (w - 1))
+        self._put(footer_y + 1, 1, "Enter 返回  •  Esc 返回")
+        s.refresh()
+
+    def run(self):
+        self.stdscr.keypad(True)
+        try:
+            curses.set_escdelay(25)
+        except (AttributeError, curses.error):
+            pass
+        self._init_colors()
+        try:
+            curses.curs_set(0)
+        except curses.error:
+            pass
+        self.stdscr.timeout(-1)
+        try:
+            while True:
+                self._draw()
+                try:
+                    ch = self.stdscr.get_wch()
+                except curses.error:
+                    continue
+                if isinstance(ch, int):
+                    if ch == curses.KEY_ENTER:
+                        return True
+                    continue
+                if ch in ("\n", "\r", "\x1b", " ", "q", "Q"):
+                    return True
+        except (KeyboardInterrupt, curses.error):
+            return False
+
+
 class Picker:
     PAIR = 20  # 与主界面配色对错开
     PAIR_WARN = 21
@@ -201,7 +318,7 @@ class Picker:
     _shared_stdscr = None  # 主界面调用 bind() 后，选择器复用它，不嵌套 initscr/endwin
 
     def __init__(self, stdscr, title, items, initial=0, query="", allow_free=False,
-                 subtitle="", notice=""):
+                 subtitle="", notice="", show_filter=True):
         self.stdscr = stdscr
         self.title = title
         self.items = items  # [(主文本, 副文本), ...]
@@ -212,6 +329,7 @@ class Picker:
         self.allow_free = allow_free  # 允许把输入内容当作“列表外的命令”
         self.subtitle = subtitle  # 标题下的一行说明
         self.notice = notice  # 黄色提示行（如“未找到该命令”）
+        self.show_filter = show_filter  # False 时隐藏过滤行并忽略文字输入
 
     # ── 颜色 ──
     def _init_colors(self):
@@ -260,11 +378,12 @@ class Picker:
         if self.subtitle:
             self._put(y, 1, self.subtitle)
             y += 1
-        prompt = "过滤 / Filter: "
-        self._put(y, 1, prompt + self.query + "_")
-        count = f"{len(matches)}/{len(self.items)}"
-        self._put(y, max(1, w - 2 - len(count)), count)
-        y += 1
+        if self.show_filter:
+            prompt = "过滤 / Filter: "
+            self._put(y, 1, prompt + self.query + "_")
+            count = f"{len(matches)}/{len(self.items)}"
+            self._put(y, max(1, w - 2 - len(count)), count)
+            y += 1
         for x in range(w - 1):
             self._put(y, x, "─")
         y += 1
@@ -309,8 +428,10 @@ class Picker:
         self._put(footer_y, 0, "═" * (w - 1))
         if self.allow_free:
             hint = "↑/↓ 选择  •  输入过滤  •  Tab 当命令用  •  Enter 确定  •  Esc 取消"
-        else:
+        elif self.show_filter:
             hint = "↑/↓ 选择  •  输入过滤  •  Enter 确定  •  Esc 取消"
+        else:
+            hint = "↑/↓ 选择  •  Enter 确定  •  Esc 取消"
         self._put(footer_y + 1, 1, hint)
         s.refresh()
 
@@ -412,8 +533,9 @@ class Picker:
             elif ch in ("\x7f", "\x08"):
                 action = "back"
             elif ch.isprintable():
-                self.query += ch
-                self.notice = ""
+                if self.show_filter:
+                    self.query += ch
+                    self.notice = ""
                 continue
             else:
                 action = None
@@ -431,8 +553,9 @@ class Picker:
             elif action == "end":
                 self.sel = n - 1 if n else 0
             elif action == "back":
-                self.query = self.query[:-1]
-                self.notice = ""
+                if self.show_filter:
+                    self.query = self.query[:-1]
+                    self.notice = ""
             elif action == "resize":
                 self.offset = 0
             elif action == "enter":
@@ -454,7 +577,7 @@ class Picker:
 
     @classmethod
     def choose(cls, title, items, initial=0, query="", allow_free=False,
-               subtitle="", notice=""):
+               subtitle="", notice="", show_filter=True):
         """弹出列表让用户上下选择；返回选中项下标、FreeText（输入内容当命令）或 None（取消）。
 
         initial:    初次高亮的条目下标（用于「返回时记住上次选择」）
@@ -466,9 +589,41 @@ class Picker:
         """
         if cls._shared_stdscr is not None:
             return cls._choose_shared(cls._shared_stdscr, title, items, initial, query,
-                                      allow_free, subtitle, notice)
+                                      allow_free, subtitle, notice, show_filter)
         return cls._choose_standalone(title, items, initial, query, allow_free,
-                                      subtitle, notice)
+                                      subtitle, notice, show_filter)
+
+    @classmethod
+    def message(cls, title, lines, button="返回 / Back"):
+        """弹出简单提示框（无过滤栏），Enter/Esc/q 返回。"""
+        if isinstance(lines, str):
+            lines = lines.splitlines()
+        if cls._shared_stdscr is not None:
+            stdscr = cls._shared_stdscr
+            try:
+                curses.reset_prog_mode()
+                stdscr.clear()
+                stdscr.refresh()
+            except curses.error:
+                pass
+            try:
+                return Notice(stdscr, title, lines, button).run()
+            except (KeyboardInterrupt, curses.error):
+                return False
+            finally:
+                try:
+                    stdscr.timeout(-1)
+                    curses.endwin()
+                except curses.error:
+                    pass
+
+        def main(stdscr):
+            return Notice(stdscr, title, lines, button).run()
+
+        try:
+            return curses.wrapper(main)
+        except (KeyboardInterrupt, curses.error):
+            return False
 
     @classmethod
     def prompt(cls, title, initial="", subtitle="", notice=""):
@@ -505,7 +660,8 @@ class Picker:
             return None
 
     @classmethod
-    def _choose_shared(cls, stdscr, title, items, initial, query, allow_free, subtitle, notice):
+    def _choose_shared(cls, stdscr, title, items, initial, query, allow_free, subtitle, notice,
+                       show_filter=True):
         """复用主界面窗口：步骤里已经 endwin 过，这里 reset 进来，结束再 endwin 回去。"""
         try:
             curses.reset_prog_mode()
@@ -513,7 +669,7 @@ class Picker:
             stdscr.refresh()
         except curses.error:
             pass
-        p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice)
+        p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice, show_filter)
         result = None
         try:
             result = p.run()
@@ -529,12 +685,14 @@ class Picker:
         return result
 
     @classmethod
-    def _choose_standalone(cls, title, items, initial, query, allow_free, subtitle, notice):
+    def _choose_standalone(cls, title, items, initial, query, allow_free, subtitle, notice,
+                           show_filter=True):
         """没有主界面时自己开一块屏幕（脚本/测试用）。"""
         holder = {}
 
         def main(stdscr):
-            p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice)
+            p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice,
+                       show_filter)
             holder["p"] = p
             return p.run()
 

@@ -56,23 +56,16 @@ class GpuSteps:
             return Shell.pacman(" ".join(headers))
 
         names, open_supported, legacy580_supported = detect_nvidia_gpu()
+        if not names:
+            Picker.message("NVIDIA 显卡驱动", ["未检测到 NVIDIA 显卡。"])
+            return CANCELLED
         if not open_supported:
-            if names:
-                if legacy580_supported:
-                    tip = ("需要手动安装版本化驱动（如 nvidia-580xx-dkms + nvidia-580xx-utils）/ "
-                           "install versioned packages manually (e.g. nvidia-580xx-dkms + nvidia-580xx-utils)")
-                else:
-                    tip = ("可能是 Kepler 及更早显卡，需手动安装 470xx 等更老版本化驱动 / "
-                           "may be Kepler or older; install an older legacy branch (e.g. 470xx) manually")
-                subtitle = f"检测到旧显卡 / Legacy NVIDIA GPU: {'; '.join(names)} · {tip}"
+            lines = [f"检测到旧显卡：{'; '.join(names)}", "不支持旧卡驱动安装。"]
+            if legacy580_supported:
+                lines.append("请手动安装版本化驱动：nvidia-580xx-dkms + nvidia-580xx-utils")
             else:
-                subtitle = ("未检测到 NVIDIA 显卡；本步骤只自动处理 Turing 及更新显卡 / "
-                            "no NVIDIA GPU detected; this step only handles Turing and newer")
-            Picker.choose(
-                "旧显卡不处理 / Legacy NVIDIA GPU",
-                [("返回（仅提示，不安装）/ Back (notice only)", "")],
-                initial=0, subtitle=subtitle,
-                notice="⚠️ 旧卡只提示，不自动安装驱动 / legacy GPUs are notice-only")
+                lines.append("请手动安装对应版本化驱动（如 470xx 等更老分支）")
+            Picker.message("NVIDIA 显卡驱动", lines)
             return CANCELLED
 
         subtitle = (f"检测到显卡 / Detected: {'; '.join(names)}"

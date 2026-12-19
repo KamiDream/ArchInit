@@ -80,10 +80,8 @@ exec "$APP" "$@"
 def _pick_toggle(title, current, on_label, off_label):
     """弹出启用/停用选择；返回 0(启用)、1(停用) 或 None(取消)。"""
     rows = [(on_label, ""), (off_label, "")]
-    subtitle = (
-        f"当前状态 / Current: {'已启用 / enabled' if current else '未启用 / disabled'}"
-        " · Enter 确认 · Esc 取消 / Enter to confirm, Esc to cancel")
-    idx = Picker.choose(title, rows, initial=0, subtitle=subtitle)
+    subtitle = f"当前状态 / Current: {'已启用 / enabled' if current else '未启用 / disabled'}"
+    idx = Picker.choose(title, rows, initial=0, subtitle=subtitle, show_filter=False)
     return idx if isinstance(idx, int) else None
 
 
@@ -188,10 +186,9 @@ class CodingSteps:
              "将当前用户移出 uucp 组 / remove current user from uucp"),
         ]
         subtitle = (
-            f"当前状态 / Current: {'已在 uucp 组 / in uucp' if currently_in else '不在 uucp 组 / not in uucp'}"
-            " · Enter 确认 · Esc 取消 / Enter to confirm, Esc to cancel")
+            f"当前状态 / Current: {'已在 uucp 组 / in uucp' if currently_in else '不在 uucp 组 / not in uucp'}")
         idx = Picker.choose("串口权限（uucp 组）/ Serial Port Access", rows,
-                            initial=0, subtitle=subtitle)
+                            initial=0, subtitle=subtitle, show_filter=False)
         if not isinstance(idx, int):
             return CANCELLED
 
