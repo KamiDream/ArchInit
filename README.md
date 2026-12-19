@@ -119,8 +119,10 @@ python3 archinit.py
 
 | 操作 / Action                           | 说明 / Description                                                                                                                                                            |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🌐 配置教育网联合镜像站 / Configure CERNET mirror | 关闭 `reflector.service` / `reflector.timer` 自动更新，将 `/etc/pacman.d/mirrorlist` 写为 `Server = https://mirrors.cernet.edu.cn/archlinux/$repo/os/$arch`（一次配置，后续不会被覆盖）/ Disable reflector auto-update and write the CERNET federation mirror to `/etc/pacman.d/mirrorlist` (configure once, never overwritten) |
 | ⚙️ 配置 pacman 源 / Configure pacman repos | 启用 `[multilib]`、添加 `[archlinuxcn]` 源（中科大、清华、哈工大、华为云镜像）/ Enable `[multilib]`, add `[archlinuxcn]` source |
 | 📦 安装 AUR 助手 / Install AUR helpers     | `base-devel`、`yay`、`paru`、`clash-verge-rev` |
+| 🔄 更新系统 / System upgrade               | `pacman -Syyu`（刷新软件列表并更新系统到最新）/ Sync package lists and upgrade the system |
 
 #### Step 3: 系统拓展组件 / System Extensions
 

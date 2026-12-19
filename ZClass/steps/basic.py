@@ -162,6 +162,22 @@ class BasicSteps:
 
     @classmethod
     def aur(cls):
+        def disable_reflector():
+            """关闭 reflector 自动更新，避免它覆盖手动写入的镜像源。"""
+            ok, out = Shell.sudo(
+                "systemctl disable --now reflector.service reflector.timer 2>/dev/null || true")
+            return ok, Shell.brief(out)
+
+        def set_cernet_mirror():
+            """写入教育网联合镜像站（mirrors.cernet.edu.cn）。"""
+            Shell.sudo_write(
+                "/etc/pacman.d/mirrorlist",
+                "Server = https://mirrors.cernet.edu.cn/archlinux/$repo/os/$arch\n")
+            ok, cur = Shell.sudo_capture("cat /etc/pacman.d/mirrorlist")
+            if not ok or "mirrors.cernet.edu.cn" not in cur:
+                return False, "镜像源未写入 / mirrorlist not written"
+            return True
+
         def enable_multilib():
             return Shell.sudo(
                 "sed -i '/^#\\[multilib\\]/,/^#Include/ s/^#//' /etc/pacman.conf")
@@ -184,14 +200,16 @@ class BasicSteps:
             return True
 
         ok = TaskView.run("基础初始化 · AUR 助手 / AUR Helper", [
+            ("关闭 reflector 自动更新 / disable reflector", disable_reflector),
+            ("配置教育网联合镜像站 / configure CERNET mirror", set_cernet_mirror),
             ("启用 [multilib] 仓库 / enable multilib", enable_multilib),
             ("添加 [archlinuxcn] 仓库 / add archlinuxcn repo", add_archlinuxcn),
             ("安装 archlinuxcn-keyring",
              lambda: Shell.pacman("archlinuxcn-keyring", "-Sy --needed --noconfirm")),
             ("安装 base-devel / yay / paru / clash-verge-rev",
              lambda: Shell.pacman("base-devel yay paru clash-verge-rev")),
-            ("系统更新 / system upgrade",
-             lambda: Shell.pacman("", "-Syu --noconfirm")),
+            ("系统更新（pacman -Syyu）/ system upgrade",
+             lambda: Shell.pacman("", "-Syyu --noconfirm")),
         ])
         Status.set("✅ AUR 助手已就绪 / AUR helper ready" if ok
                    else "❌ AUR 助手配置失败 / failed")
