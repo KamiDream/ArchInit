@@ -2,6 +2,7 @@
 from .model import Category, Step
 from .steps.backend import BackendSteps
 from .steps.basic import BasicSteps
+from .steps.coding import CodingSteps
 from .steps.desktop import DesktopSteps
 from .steps.gpu import GpuSteps
 from .steps.kvm import KvmSteps
@@ -48,6 +49,17 @@ class Catalog:
             ]),
             Category("应用后端切换 / App Backend Toggle", [
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),
+            ]),
+            Category("编程初始化 / Coding Setup", [
+                Step("初始化 Git / Initialize Git", CodingSteps.git_init),
+                Step("串口权限（uucp 组）/ Serial Port Access (uucp)", CodingSteps.serial_access),
+                Step("STM32CubeMX 窗口修复（AWT）/ STM32CubeMX AWT Fix", CodingSteps.stm32cubemx_fix),
+                Step("ST-LINK 探针权限（udev）/ ST-LINK Probe Access (udev)", CodingSteps.stlink_udev),
+                Step("PlatformIO udev 规则（含 Pico）/ PlatformIO udev Rules (incl. Pico)",
+                     CodingSteps.platformio_udev),
+            ], warning=[
+                "⚠️ 除非需要，否则不要碰这些设置",
+                "⚠️ Do not touch these unless needed",
             ]),
             Category("更新 ArchInit / Update ArchInit", [
                 Step("更新 ArchInit / Update ArchInit", PatchSteps.update_archinit),

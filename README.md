@@ -58,7 +58,7 @@ python3 archinit.py
 > 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the DMS installer) hand the terminal back temporarily; the DMS installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
 >
-> 八大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」已改为上方手动命令）：
+> 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」已改为 FAQ 中的手动命令）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
@@ -66,9 +66,10 @@ python3 archinit.py
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
 > - **🔀 应用后端切换 / App Backend Toggle**：选择应用（列表或直接输入命令）并选平台启动
+> - **💻 编程初始化 / Coding Setup**：初始化 Git（用户名、邮箱、SSH 密钥）、串口权限（uucp 组）、STM32CubeMX 窗口修复（AWT）、ST-LINK 探针权限（udev）、PlatformIO udev 规则（含 Pico）
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
-> Eight categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands above):
+> Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
 > - **Desktop Install**: Register DMS service
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
@@ -76,10 +77,11 @@ python3 archinit.py
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
 > - **App Backend Toggle**: Pick an app (from the list or by typing a command) and launch it on a chosen backend
+> - **Coding Setup**: Initialize Git (user name, email, SSH key), serial port access (uucp group), STM32CubeMX AWT fix, ST-LINK probe access (udev), PlatformIO udev rules (incl. Pico)
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
-> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「应用后端切换」「更新 ArchInit」。
-> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional App Backend Toggle / Update ArchInit.
+> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「应用后端切换」「编程初始化」「更新 ArchInit」。
+> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional App Backend Toggle / Coding Setup / Update ArchInit.
 
 ---
 
@@ -332,6 +334,105 @@ python3 archinit.py
 
 > 实现提示：选择器在 [`ZClass/picker.py`](ZClass/picker.py) 中实现，方向键转义序列（`\E[A` / `\EOA` 等）由自身解析，不依赖 terminfo，因此在 kitty、foot、xterm 等不同终端下行为一致；它**复用主界面窗口**（不嵌套 `initscr`/`endwin`），退出后方向键不会失效。`.desktop` 的 `Exec` 行会去掉 field code、剥掉 `env VAR=VAL` 前缀、非绝对路径用 `which` 解析，启动时传入完整 argv。
 > Implementation note: the picker lives in [`ZClass/picker.py`](ZClass/picker.py) and decodes arrow-key escape sequences (`\E[A` / `\EOA`, etc.) itself instead of relying on terminfo, so it behaves the same in kitty, foot, xterm, etc. It **reuses the main window** (no nested `initscr`/`endwin`), so arrow keys keep working after it closes. `Exec` lines are sanitized (field codes removed, `env VAR=VAL` prefix stripped, non-absolute program resolved via `which`) and the full argv is launched.
+
+---
+
+### 💻 编程初始化 / Coding Setup
+
+> 对应 `archinit.py` 左侧分类栏「编程初始化 / Coding Setup」分类；实现见 [`ZClass/steps/coding.py`](ZClass/steps/coding.py)。
+> Maps to the "Coding Setup" category in `archinit.py`'s left sidebar; implementation in [`ZClass/steps/coding.py`](ZClass/steps/coding.py).
+
+#### Step 1: 初始化 Git / Initialize Git
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| ⌨️ 输入用户名 / Git user.name | 弹出单行输入框，预填当前 `git config --global user.name`；`Enter` 保存、`Esc` 取消 / Single-line prompt pre-filled with the current `git config --global user.name`; `Enter` saves, `Esc` cancels |
+| ⌨️ 输入邮箱 / Git user.email | 预填当前 `git config --global user.email`，同时作为 SSH 公钥注释 / Pre-filled with the current `git config --global user.email`, also used as the SSH key comment |
+| ⚙️ 写入 Git 配置 / Write Git config | 执行 `git config --global user.name/user.email` 并读回校验 / Runs `git config --global user.name/user.email` and verifies |
+| 🔑 生成 SSH 密钥 / Generate SSH key | 运行 `ssh-keygen -q -t ed25519 -f ~/.ssh/id_ed25519 -N ''`，生成无口令的 ed25519 私钥与 `~/.ssh/id_ed25519.pub`；若 `~/.ssh/id_ed25519` 已存在则跳过不覆盖 / Generates an empty-passphrase ed25519 key pair; skips without overwriting if `~/.ssh/id_ed25519` already exists |
+| ✅ 完成提示 / Completion | 状态行显示用户名、邮箱和密钥路径；公钥可用 `cat ~/.ssh/id_ed25519.pub` 查看并添加到 GitHub / Status line shows user, email and key path; view the public key with `cat ~/.ssh/id_ed25519.pub` and add it to GitHub |
+
+#### Step 2: 串口权限（uucp 组）/ Serial Port Access (uucp)
+
+> **现象**：普通用户打开 `/dev/ttyUSB0`、`/dev/ttyACM0` 报 `Permission denied`，`sudo` 下才正常；`ls -l /dev/ttyUSB0` 显示属组为 `uucp`、权限 `crw-rw----`。
+> **Symptom**: Opening `/dev/ttyUSB0` / `/dev/ttyACM0` as a normal user fails with `Permission denied`; `ls -l` shows group `uucp` and mode `crw-rw----`.
+>
+> **原因**：Arch Linux 的 udev 默认把串口节点交给 `uucp` 组（Debian/Ubuntu 系是 `dialout`），当前用户不在该组里就只剩 owner/other 权限位可用。
+> **Cause**: udev on Arch assigns serial devices to the `uucp` group (Debian/Ubuntu use `dialout`); without membership only the owner/other permission bits apply.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔀 选择操作 / Choose action | 光标列表中选择「开启串口权限 / Enable」或「关闭串口权限 / Disable」，`Enter` 确认、`Esc` 取消；标题下显示当前是否已在 `uucp` 组 / Pick Enable or Disable in the cursor list; `Enter` confirms, `Esc` cancels; the current uucp membership is shown in the subtitle |
+| ✅ 开启 / Enable | `sudo usermod -aG uucp <user>`，将当前用户加入 `uucp` 组并校验 / Adds the current user to `uucp` and verifies |
+| ⛔ 关闭 / Disable | `sudo gpasswd -d <user> uucp`，将当前用户移出 `uucp` 组并校验 / Removes the current user from `uucp` and verifies |
+| ✅ 完成提示 / Completion | 提示重新登录（或重启）后生效；已在该组时重复开启或重复关闭均安全（幂等）/ Reminds you to re-login (or reboot); repeating enable/disable is idempotent |
+
+#### Step 3: STM32CubeMX 窗口修复（AWT）/ STM32CubeMX AWT Fix
+
+> **现象**：打开 STM32CubeMX 6.x，顶层窗口被合成器正常拉伸，但 Java Swing 内容面板仍保持约 1430x780 的初始尺寸——小窗口里 UI 被裁掉一部分，大窗口里留下大片空白。
+> **Symptom**: Opening STM32CubeMX 6.x resizes the toplevel window, but the Java Swing content pane keeps its initial size (~1430x780): clipped UI in small windows, large blank margins in big ones.
+>
+> **原因**：6.x 是 Java Swing/AWT 应用，AWT 默认假定窗口管理器会 reparent 顶层窗口。niri、sway 这类非 reparenting 合成器不这么做，内容面板就不会跟随窗口尺寸变化。
+> **Cause**: STM32CubeMX 6.x is a Java Swing/AWT app; AWT assumes a reparenting WM. Non-reparenting compositors such as niri/sway don't reparent toplevels, so the content pane doesn't follow window resizes.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔀 选择操作 / Choose action | 光标列表选择「启用修复 / Enable」或「停用修复 / Disable」，`Enter` 确认、`Esc` 取消；标题下显示当前是否已启用 / Pick Enable or Disable; `Enter` confirms, `Esc` cancels; current state is shown in the subtitle |
+| 🧩 启用：安装 wrapper / Enable: install wrapper | 写入 `~/.local/bin/stm32cubemx`（`0755`）：export `_JAVA_AWT_WM_NONREPARENTING=1` 后 `exec` 绝对路径 `/usr/bin/stm32cubemx`（可用 `STM32CUBEMX_BIN` 覆盖），不会递归 / Writes a launcher that exports `_JAVA_AWT_WM_NONREPARENTING=1` then execs the absolute backend path (no recursion) |
+| 🖥️ 启用：安装 desktop 覆盖 / Enable: install desktop override | 写入 `~/.local/share/applications/stm32cubemx.desktop`（与包内 `/usr/share/applications/stm32cubemx.desktop` 同 file ID，用户级优先），`Exec` 指向 wrapper，启动器启动也带修复；包升级不会冲掉用户级覆盖 / User-level desktop entry with the same file ID, `Exec` pointing to the wrapper; survives package upgrades |
+| ✅ 启停校验 / Verify | 启用后校验变量注入与 desktop 指向 wrapper；停用时删除 wrapper 和 desktop 覆盖、清理 desktop 缓存及空目录，并确认无残留，完全恢复原样 / On enable verifies env injection and desktop Exec; on disable removes both files plus desktop caches/empty dirs and verifies nothing remains |
+
+> 需要先安装 `stm32cubemx` 包；重新打开启动器（DMS/Quickshell 等）或重新登录后生效。改过 wrapper 后重新执行本步骤即可覆盖更新。
+> Requires the `stm32cubemx` package; restart the launcher or re-login to apply. Re-run the step to update the wrapper.
+
+**卸载 / 恢复 / Uninstall**:
+
+```bash
+rm -f ~/.local/bin/stm32cubemx ~/.local/share/applications/stm32cubemx.desktop
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+```
+
+> 只想回到原始行为：`sudo pacman -S stm32cubemx` 重铺上游 desktop（`Exec=stm32cubemx %F`），并确保没有任何地方（`/etc/environment`、`~/.config/environment.d/`、shell rc）导出 `_JAVA_AWT_WM_NONREPARENTING`。
+> To restore upstream behaviour, reinstall the package and make sure `_JAVA_AWT_WM_NONREPARENTING` is not exported anywhere.
+
+> ⚠️ **坑 / Notes**：
+> - 卸载 `stm32cubemx` 用 `sudo pacman -Rns stm32cubemx`，**不要**跑 `/opt/stm32cubemx/Uninstaller/uninstall.sh`，否则包数据库里会残留上万条文件记录。
+>   Remove the package with `sudo pacman -Rns stm32cubemx`; do not run `/opt/stm32cubemx/Uninstaller/uninstall.sh` or thousands of stale file records remain in the package database.
+> - 让它以浮窗打开属于另一件事：niri 的 `window-rule` 匹配 `app-id="com-st-microxplorer-maingui-STM32CubeMX"` 配 `open-floating true`，与该 AWT 变量无关。
+>   Floating by default is a separate niri `window-rule` (`app-id="com-st-microxplorer-maingui-STM32CubeMX"`, `open-floating true`), unrelated to this variable.
+
+#### Step 4: ST-LINK 探针权限（udev）/ ST-LINK Probe Access (udev)
+
+> **现象**：`lsusb` 能看到 ST-LINK（`0483:3748`、`0483:374b`、`0483:3752` 等），但 OpenOCD / pyOCD / VS Code 的 Cortex-Debug 一连探针就失败，报 `LIBUSB_ERROR_ACCESS` 或 `unable to open device`；只有 `sudo` 跑才正常。
+> **Symptom**: `lsusb` sees the ST-LINK (`0483:3748`, `0483:374b`, `0483:3752`, ...), but OpenOCD / pyOCD / Cortex-Debug fail with `LIBUSB_ERROR_ACCESS` or `unable to open device`; only `sudo` works.
+>
+> **原因**：ST-LINK 需要 udev 规则给设备 `0660` 权限并绑定到某个组。ST 官方规则假定 `plugdev` 组，而 Arch Linux 没有这个组，等价的组是 `uucp`；同时保留 systemd 的 `uaccess` ACL，这样即使不加组也能用。
+> **Cause**: ST-LINK needs a udev rule granting `0660` and a group. ST's upstream rules assume `plugdev`, which Arch doesn't have; Arch's equivalent is `uucp`. Keeping systemd's `uaccess` ACL also lets it work without group membership.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔀 选择操作 / Choose action | 光标列表选择「启用规则 / Enable」或「停用并删除规则 / Disable」，`Enter` 确认、`Esc` 取消；标题下显示当前状态 / Pick Enable or Disable; `Enter` confirms, `Esc` cancels; current state is shown in the subtitle |
+| 📝 启用：写入规则 / Enable: write rules | 写入 `/etc/udev/rules.d/99-stlink.rules`（规则取自 ST 的 `stlink-udev-rules 1.0.3-3` 包），覆盖 V1 / V2 / V2-1 / V3 各 PID（`0483:3744/3748/374b/3752/374d/374e/374f/3753/3754/3755/3757`），`MODE="660"`、`GROUP="uucp"`、`TAG+="uaccess"`、`ENV{ID_MM_DEVICE_IGNORE}="1"` / Writes the ST-LINK udev rules for all listed PIDs with `uucp` group, `uaccess` ACL and ModemManager ignore |
+| 🔄 启用/停用：重载规则 / Reload udev | 启用写入后、停用 `rm -f /etc/udev/rules.d/99-stlink.rules` 后均执行 `udevadm control --reload-rules` 和 `udevadm trigger --action=change --subsystem-match=usb`，并确认规则文件已删除 / Both enable and disable reload rules and trigger USB events; disable removes the rule file and verifies it is gone |
+| ✅ 完成提示 / Completion | 启用或停用后提示重新插拔 ST-LINK 并重新开始调试；停用后完全恢复原样 / Reminds you to replug the probe; disable restores the original state |
+
+> **验证**：重插探针后，`ls -l /dev/bus/usb/*/` 里对应节点的属组应为 `uucp`、权限 `crw-rw----`，且 `getfacl` 能看到 `user:<你的用户名>:rw-` 的 uaccess ACL。若仍失败，确认用户无需加入 `uucp`（ACL 已覆盖当前登录会话），并检查是否被 `ModemManager` 抢占（规则里的 `ENV{ID_MM_DEVICE_IGNORE}="1"` 正是为此）。
+> **Verify**: After replugging, the node under `/dev/bus/usb/*/` should be group `uucp` with mode `crw-rw----`, and `getfacl` should show a `user:<you>:rw-` uaccess ACL. If it still fails, note that joining `uucp` is not required (the ACL covers the active session), and check whether `ModemManager` grabbed the device (the `ID_MM_DEVICE_IGNORE` rule handles that).
+
+#### Step 5: PlatformIO udev 规则（含 Pico）/ PlatformIO udev Rules (incl. Pico)
+
+> **现象**：串口连不上单片机，普通用户访问开发板的 USB 串口/调试接口失败。
+> **Symptom**: Serial connection to the board fails; a normal user cannot access the USB serial/debug interface.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔀 选择操作 / Choose action | 光标列表选择「启用规则 / Enable」或「停用并删除规则 / Disable」，`Enter` 确认、`Esc` 取消；标题下显示当前状态 / Pick Enable or Disable; `Enter` confirms, `Esc` cancels; current state is shown in the subtitle |
+| 📥 启用：下载并写入 / Enable: download & write | 从 PlatformIO 官方仓库下载 `99-platformio-udev.rules` 写入 `/etc/udev/rules.d/99-platformio-udev.rules`（`curl -fsSL https://raw.githubusercontent.com/platformio/platformio-core/develop/platformio/assets/system/99-platformio-udev.rules \| sudo tee /etc/udev/rules.d/99-platformio-udev.rules`），并校验包含 Raspberry Pi Pico 的 `2e8a` 规则 / Downloads the PlatformIO udev rules and writes them, verifying the Raspberry Pi Pico (`2e8a`) entry |
+| 🔄 启用/停用：重新加载规则 / Reload udev | 启用写入后、停用 `rm -f /etc/udev/rules.d/99-platformio-udev.rules` 后均执行 `sudo udevadm control --reload-rules` 和 `sudo udevadm trigger`，并确认规则文件已删除 / Both enable and disable reload rules and trigger udev; disable removes the rule file and verifies it is gone |
+| ✅ 完成提示 / Completion | 启用或停用后提示重新插拔开发板；停用后完全恢复原样 / Reminds you to replug the board; disable restores the original state |
+
+> 规则涵盖 Raspberry Pi Pico（`2e8a`）、CH340/CH343/CH9102、CP210x、FTDI、Arduino、ESP32 等常见开发板与探针，统一给 `MODE="0666"` 并设置 `ID_MM_DEVICE_IGNORE="1"` 防止 ModemManager 抢占。
+> The rules cover Raspberry Pi Pico (`2e8a`), CH340/CH343/CH9102, CP210x, FTDI, Arduino, ESP32 and more, granting `MODE="0666"` and ignoring ModemManager.
 
 ---
 
