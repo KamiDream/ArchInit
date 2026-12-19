@@ -57,4 +57,7 @@ class Catalog:
             Category("应用后端切换 / App Backend Toggle", [
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),
             ]),
+            Category("更新 ArchInit / Update ArchInit", [
+                Step("更新 ArchInit / Update ArchInit", PatchSteps.update_archinit),
+            ]),
         ]

@@ -72,7 +72,7 @@ python3 archinit.py
 > 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（UU 官方安装脚本、DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；其中 UU 与 DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the UU installer, the DMS installer) hand the terminal back temporarily; the UU and DMS installers run inside a **dedicated pty** (own controlling terminal, with your keyboard and their output forwarded), so their `open("/dev/tty")` never fails with "unable to open new tty".
 >
-> 八大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留）：
+> 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、系统拓展组件、Kitty 字体、AUR 助手、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
@@ -81,8 +81,9 @@ python3 archinit.py
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
 > - **🩹 修补工具 / Patch Tools**：UU 加速器、XDG 转英文、Fcitx5 环境变量、卸除 LightDM、只保留 ly、登录失败锁定
 > - **🔀 应用后端切换 / App Backend Toggle**：选择应用（列表或直接输入命令）并选平台启动
+> - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
-> Eight categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved):
+> Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved):
 > - **Desktop Install**: Register DMS service
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), system extensions, Kitty font, AUR helper, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
@@ -91,9 +92,10 @@ python3 archinit.py
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
 > - **Patch Tools**: UU Accelerator, XDG dirs to English, Fcitx5 env vars, remove LightDM, keep ly only, faillock limits
 > - **App Backend Toggle**: Pick an app (from the list or by typing a command) and launch it on a chosen backend
+> - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
-> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「修补工具」「应用后端切换」。
-> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Patch Tools / App Backend Toggle.
+> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「修补工具」「应用后端切换」「更新 ArchInit」。
+> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Patch Tools / App Backend Toggle / Update ArchInit.
 
 ---
 
@@ -436,6 +438,27 @@ python3 archinit.py
 
 > 实现提示：选择器在 [`ZClass/picker.py`](ZClass/picker.py) 中实现，方向键转义序列（`\E[A` / `\EOA` 等）由自身解析，不依赖 terminfo，因此在 kitty、foot、xterm 等不同终端下行为一致；它**复用主界面窗口**（不嵌套 `initscr`/`endwin`），退出后方向键不会失效。`.desktop` 的 `Exec` 行会去掉 field code、剥掉 `env VAR=VAL` 前缀、非绝对路径用 `which` 解析，启动时传入完整 argv。
 > Implementation note: the picker lives in [`ZClass/picker.py`](ZClass/picker.py) and decodes arrow-key escape sequences (`\E[A` / `\EOA`, etc.) itself instead of relying on terminfo, so it behaves the same in kitty, foot, xterm, etc. It **reuses the main window** (no nested `initscr`/`endwin`), so arrow keys keep working after it closes. `Exec` lines are sanitized (field codes removed, `env VAR=VAL` prefix stripped, non-absolute program resolved via `which`) and the full argv is launched.
+
+---
+
+### 🔄 更新 ArchInit / Update ArchInit
+
+> 对应 `archinit.py` 左侧分类栏「更新 ArchInit / Update ArchInit」分类；实现见 [`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
+> Maps to the "Update ArchInit" category in `archinit.py`'s left sidebar; implementation in [`ZClass/steps/patch.py`](ZClass/steps/patch.py).
+
+#### Step 1: 更新 ArchInit / Update ArchInit
+
+> 直接在本目录 `git pull` 更新脚本本体，不用每次删掉文件夹重新克隆。
+> Updates ArchInit in place with `git pull` — no need to delete the folder and re-clone every time.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 📂 检查 git 仓库 / Check repo | 确认已安装 `git`，且脚本目录是 git 仓库（`<ROOT_DIR>/.git` 存在）；不是用 zip 解压的目录 / Checks that `git` is installed and the directory is a git checkout |
+| ⬇️ 拉取更新 / Pull | `git -C <ROOT_DIR> pull --ff-only --autostash`：`--ff-only` 只接受快进合并（历史冲突时宁可失败也不乱合），`--autostash` 先暂存本地未提交改动、拉完再弹回去 / Fast-forward-only pull with autostash of uncommitted local changes |
+| ✅ 结果 / Result | 成功后在状态行显示最新提交（`hash subject`），并提示**重开脚本**生效（当前进程跑的还是旧代码）/ Shows the latest commit and reminds you to restart the script (the running process still holds old code) |
+
+> 不想用这一步也可以手动 `cd` 到脚本目录执行 `git pull`；本地修改冲突或无网络时会失败，处理后重试即可。
+> You can also `cd` into the repo and run `git pull` by hand; conflicts or no network will make it fail — resolve and retry.
 
 ---
 
