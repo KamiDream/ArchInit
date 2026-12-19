@@ -58,8 +58,10 @@ format = ' [](fg:error)[$symbol$status](bg:error fg:text_color)[](fg:error
 symbol = "✘ "
 
 [directory]
-format = " [](fg:directory)[  $path ]($style)[$read_only]($read_only_style)[](fg:directory)"
-truncation_length = 2
+# 胶囊行是“╭╴ + 用户 + 目录 + 时间 + git”，整行超过终端宽度就会折行，
+# 折行处胶囊的左右半圆就会被截掉（看起来像两端消失），所以只留最后一级目录。
+format = " [](fg:directory)[  $path ]($style)[$read_only]($read_only_style)[](fg:directory)"
+truncation_length = 1
 style = "fg:text_color bg:directory"
 read_only_style = "fg:text_color bg:directory"
 before_repo_root_style = "fg:text_color bg:directory"
