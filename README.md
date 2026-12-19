@@ -182,14 +182,17 @@ python3 archinit.py
 
 > 对应 `archinit.py` 主菜单「显卡驱动安装 / GPU Drivers」分类；实现见 [`ZClass/steps/gpu.py`](ZClass/steps/gpu.py)。
 > Maps to the "GPU Drivers" category in `archinit.py`; implementation in [`ZClass/steps/gpu.py`](ZClass/steps/gpu.py).
+>
+> ⚠️ **仅自动处理 Turing（GTX 1650）及更新的 NVIDIA 显卡（安装 `nvidia-open-dkms`）；Pascal / Maxwell / Volta 及更老显卡只提示不安装，需手动安装版本化包（如 `nvidia-580xx-dkms` + `nvidia-580xx-utils`，Kepler 等更老卡用 470xx 等更老分支）。**
+> ⚠️ **Only Turing (GTX 1650) and newer NVIDIA GPUs are handled automatically (`nvidia-open-dkms`); Pascal / Maxwell / Volta and older are notice-only and need versioned packages manually (e.g. `nvidia-580xx-dkms` + `nvidia-580xx-utils`; Kepler and older need an older branch such as 470xx).**
 
 #### Step 1: NVIDIA 显卡驱动 / NVIDIA Graphics Driver
 
 | 操作 / Action                            | 说明 / Description                                                                                                                                                                                                                                                                                        |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🖥️ 检测显卡并选择驱动 / Detect GPU & choose driver | 通过 `lspci` 检测 NVIDIA 显卡型号并给出推荐，光标列表确认：**GTX 1650 / RTX 20 系及更新（Turing 及之后）选 `nvidia-open-dkms`**，GTX 10 系等较旧显卡选 `nvidia-dkms`；`Esc` 取消 / Detects the NVIDIA GPU via `lspci` and lets you confirm: **`nvidia-open-dkms` for GTX 1650 / RTX 20 series and newer (Turing+)**, `nvidia-dkms` for older cards; `Esc` cancels |
+| 🖥️ 检测显卡并选择驱动 / Detect GPU & choose driver | 通过 `lspci` 检测 NVIDIA 显卡：**Turing（GTX 1650 / RTX 20 系）及更新**弹出确认列表（安装 `nvidia-open-dkms` 或跳过）；**Pascal 及更早或未检测到显卡**只显示提示并返回，不会安装任何驱动 / Detects the NVIDIA GPU via `lspci`: **Turing (GTX 1650 / RTX 20 series)+** shows a confirmation list (install `nvidia-open-dkms` or skip); **Pascal and older, or no GPU detected**, shows a notice and returns without installing anything |
 | 📦 安装内核头文件 / Install kernel headers  | **自动检测**已安装的内核（`linux` / `linux-zen`），按需安装对应的 headers；若未检测到任何内核则跳过并返回菜单 / **Auto-detect** installed kernels (`linux` / `linux-zen`), install matching headers only; skip with menu return if no kernel found |
-| 🎮 安装 NVIDIA 驱动 / Install NVIDIA driver | 安装所选驱动（`nvidia-open-dkms` 或 `nvidia-dkms`）+ `nvidia-utils` + `nvidia-settings`；切换驱动类型时会先移除冲突的旧驱动包 / Installs the chosen driver (`nvidia-open-dkms` or `nvidia-dkms`) plus `nvidia-utils` and `nvidia-settings`; removes conflicting driver packages when switching |
+| 🎮 安装 NVIDIA 驱动 / Install NVIDIA driver | 仅安装官方源 `nvidia-open-dkms` + `nvidia-utils` + `nvidia-settings`；会先移除冲突的旧驱动/legacy 包 / Installs only `nvidia-open-dkms` + `nvidia-utils` + `nvidia-settings` from the official repo; removes conflicting old/legacy driver packages first |
 | ⚙️ 配置 initramfs / Configure initramfs     | 在 `/etc/mkinitcpio.conf` 中添加 nvidia 模块，**自动移除 HOOKS 中的 kms**（避免冲突），重新生成 initramfs / Add nvidia modules to `/etc/mkinitcpio.conf`, **auto-remove kms from HOOKS** (avoids conflict), regenerate initramfs          |
 
 #### Step 2: Intel 核显驱动 / Intel Integrated Graphics

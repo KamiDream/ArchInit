@@ -33,6 +33,10 @@ class Catalog:
                 Step("NVIDIA 显卡驱动 / NVIDIA Graphics Driver", GpuSteps.nvidia),
                 Step("Intel 核显驱动 / Intel Integrated Graphics", GpuSteps.intel),
                 Step("AMD 核显驱动 / AMD Integrated Graphics", GpuSteps.amd),
+            ], warning=[
+                "⚠️ 仅自动处理 Turing（GTX 1650）及更新显卡（nvidia-open-dkms）",
+                "⚠️ Pascal 及更早只提示不安装，需手动装 nvidia-580xx-dkms 等版本化包",
+                "⚠️ Only Turing (GTX 1650)+ is handled; Pascal and older are notice-only — install versioned packages manually",
             ]),
             Category("终端美化 / Terminal Beautification", [
                 Step("启用 Zsh 终端 / Enable Zsh Shell", TerminalSteps.zsh),
