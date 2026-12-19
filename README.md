@@ -41,6 +41,108 @@ cd ArchInit
 python3 archinit.py
 ```
 
+#### 🛠️ 手动修补命令 / Manual Patch Commands
+
+> 原「修补工具 / Patch Tools」分类已移除，以下操作改为按需手动执行。
+> The former "Patch Tools" category is gone; run these commands by hand when needed.
+
+**UU 加速器（SteamDeck）/ UU Accelerator**
+
+> 先在手机上安装 UU 加速器主机版，在 SteamDeck 上执行以下命令，再按手机 App 里的 SteamDeck 指引完成配置。
+> Install the UU Accelerator console version on your phone first, run these on the SteamDeck, then follow the in-app SteamDeck guide.
+
+```bash
+sudo mkdir -p /home/deck && sudo chown "$USER" /home/deck
+curl -s uudeck.com | sudo bash
+```
+
+**XDG 用户目录转英文 / Migrate XDG dirs to English**
+
+```bash
+sudo pacman -S --needed xdg-user-dirs
+cp -a ~/.config/user-dirs.dirs ~/.config/user-dirs.dirs.bak.$(date +%s) 2>/dev/null || true
+mkdir -p ~/{Desktop,Downloads,Templates,Public,Documents,Music,Pictures,Videos,Projects}
+cat > ~/.config/user-dirs.dirs <<'EOF'
+XDG_DESKTOP_DIR="$HOME/Desktop"
+XDG_DOWNLOAD_DIR="$HOME/Downloads"
+XDG_TEMPLATES_DIR="$HOME/Templates"
+XDG_PUBLICSHARE_DIR="$HOME/Public"
+XDG_DOCUMENTS_DIR="$HOME/Documents"
+XDG_MUSIC_DIR="$HOME/Music"
+XDG_PICTURES_DIR="$HOME/Pictures"
+XDG_VIDEOS_DIR="$HOME/Videos"
+XDG_PROJECTS_DIR="$HOME/Projects"
+EOF
+xdg-user-dirs-update
+```
+
+> 如果之前是中文目录（桌面、下载等），先把里面的文件移到对应的英文目录再执行。
+> If the old directories had Chinese names, move their contents into the matching English directories first.
+
+**Fcitx5 输入法环境变量 / Fcitx5 IM env vars**
+
+```bash
+mkdir -p ~/.config/environment.d
+[ -f ~/.config/environment.d/fcitx.conf ] && cp -a ~/.config/environment.d/fcitx.conf{,.bak.$(date +%s)}
+cat > ~/.config/environment.d/fcitx.conf <<'EOF'
+# Fcitx5 input method environment variables
+XMODIFIERS=@im=fcitx5
+#GTK_IM_MODULE=fcitx5
+QT_IM_MODULE=fcitx5
+SDL_IM_MODULE=fcitx5
+EOF
+```
+
+> 重新登录后生效 / Re-login to apply.
+
+**卸除 LightDM / Remove LightDM**
+
+> 先确认已有其它登录管理器（如已启用 `ly@tty1`），否则删掉后没有登录器。
+> Make sure another greeter (e.g. `ly@tty1`) is enabled first.
+
+```bash
+sudo systemctl disable lightdm 2>/dev/null || true
+pkgs=$(pacman -Qq lightdm lightdm-gtk-greeter lightdm-webkit2-greeter 2>/dev/null)
+[ -n "$pkgs" ] && sudo pacman -Rns --noconfirm $pkgs
+sudo rm -rf /usr/share/lightdm-webkit /usr/local/share/lightdm-webkit /etc/lightdm
+```
+
+**只保留 ly / Keep ly only**
+
+> 先确认 `ly@tty1` 已启用（`systemctl is-enabled ly@tty1`），否则不要执行。
+> Make sure `ly@tty1` is enabled first.
+
+```bash
+for u in lightdm greetd sddm gdm; do sudo systemctl disable "$u" 2>/dev/null || true; done
+sudo rm -f /etc/systemd/system/display-manager.service
+sudo systemctl daemon-reload
+pkgs=$(pacman -Qq lightdm lightdm-gtk-greeter lightdm-webkit2-greeter greetd greetd-regreet cage sddm gdm 2>/dev/null)
+[ -n "$pkgs" ] && sudo pacman -Rns --noconfirm $pkgs
+sudo rm -rf /etc/lightdm /etc/greetd /var/log/lightdm /var/log/greetd
+id -u greeter >/dev/null 2>&1 && sudo userdel greeter
+sudo rm -f /var/spool/mail/greeter
+```
+
+> ⚠️ `greeter` 账号的 home 是 `/`，只能 `userdel greeter`，不能加 `-r`。
+> ⚠️ The `greeter` account's home is `/`, so use plain `userdel greeter`, never `userdel -r`.
+
+**登录失败锁定 / faillock limits**
+
+```bash
+sudo faillock --reset --user "$(id -un)"
+sudo cp -an /etc/security/faillock.conf /etc/security/faillock.conf.archinit.bak
+sudo tee /etc/security/faillock.conf >/dev/null <<'EOF'
+# Managed by ArchInit — 放宽登录失败锁定 / relaxed login failure lockout
+# 原默认：deny = 3, unlock_time = 600
+deny = 5
+unlock_time = 120
+fail_interval = 900
+EOF
+```
+
+> 想恢复默认就把备份拷回去：`sudo cp /etc/security/faillock.conf.archinit.bak /etc/security/faillock.conf`。
+> Restore the backup to revert.
+
 > ⚠️ **注意 / Note**：
 >
 > - **`archinit.py`**：统一交互式安装器（Python 3 + 标准库 `curses`，**零第三方依赖**）。启动后先进**主题风格的启动页**（`ArchInit_KamiDream` 品牌 + `═` 分隔线）：sudo 已缓存则短暂展示后进主菜单，需要密码则**直接在启动页里输**（掩码显示，不切屏）；进去后用 ↑/↓ 选择分类，Enter 进入；分类内再用 ↑/↓ 选择步骤，Enter 执行，q/Esc 返回上一级。执行步骤时会自动退出全屏界面，回到普通终端，`pacman`/`chsh`/`kitten`/`sudo` 等交互均正常。
@@ -55,33 +157,31 @@ python3 archinit.py
 > 步骤的运行提示/错误/结果都显示在界面内（任务面板、选择器顶部的黄色提示行、主界面底部的状态行），不会直接刷到终端上；底部状态行按任意键消失。
 > Step hints, errors and results are shown **inside the UI** (task panel, yellow notice line in the picker, status line at the bottom) instead of being printed to the terminal; any key dismisses the status line.
 >
-> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（UU 官方安装脚本、DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；其中 UU 与 DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
-> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the UU installer, the DMS installer) hand the terminal back temporarily; the UU and DMS installers run inside a **dedicated pty** (own controlling terminal, with your keyboard and their output forwarded), so their `open("/dev/tty")` never fails with "unable to open new tty".
+> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
+> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the DMS installer) hand the terminal back temporarily; the DMS installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
 >
-> 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留）：
+> 八大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」已改为上方手动命令）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
-> - **🩹 修补工具 / Patch Tools**：UU 加速器、XDG 转英文、Fcitx5 环境变量、卸除 LightDM、只保留 ly、登录失败锁定
 > - **🔀 应用后端切换 / App Backend Toggle**：选择应用（列表或直接输入命令）并选平台启动
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
-> Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved):
+> Eight categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands above):
 > - **Desktop Install**: Register DMS service
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
-> - **Patch Tools**: UU Accelerator, XDG dirs to English, Fcitx5 env vars, remove LightDM, keep ly only, faillock limits
 > - **App Backend Toggle**: Pick an app (from the list or by typing a command) and launch it on a chosen backend
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
-> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「修补工具」「应用后端切换」「更新 ArchInit」。
-> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Patch Tools / App Backend Toggle / Update ArchInit.
+> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「应用后端切换」「更新 ArchInit」。
+> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional App Backend Toggle / Update ArchInit.
 
 ---
 
@@ -307,99 +407,6 @@ python3 archinit.py
 
 > 密钥环不用额外配置：ly 自带的 `/etc/pam.d/ly` 已经包含 `pam_gnome_keyring`（auth + session `auto_start`）。
 > No keyring step needed: ly's own PAM file already ships `pam_gnome_keyring`.
-
----
-
-### 🩹 修补工具 / Patch Tools
-
-> 对应 `archinit.py` 主菜单「修补工具 / Patch Tools」分类；实现见 [`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
-> Maps to the "Patch Tools" category in `archinit.py`; implementation in [`ZClass/steps/patch.py`](ZClass/steps/patch.py).
-
-#### Step 1: UU 加速器安装（SteamDeck）/ UU Accelerator Install
-
-> **手机用户注意**：
->
-> 1. 先在手机上安装 **UU 加速器主机版**
-> 2. 在 SteamDeck 上运行此脚本安装 UU 加速器
-> 3. 然后在手机 App 中按 **SteamDeck 安装方法** 指引完成后续配置
->
-> **For phone users**:
->
-> 1. Install the **UU Accelerator console version** on your phone first.
-> 2. Run this script on SteamDeck to install the UU Accelerator client.
-> 3. Then follow the **SteamDeck installation guide** in the phone app to complete the setup.
-
-| 操作 / Action                           | 说明 / Description                                                                                                      |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| 📁 创建 /home/deck 目录 / Create directory | 创建 `/home/deck` 并设置当前用户为所有者 / Create `/home/deck` and set ownership to current user                    |
-| 📥 下载安装脚本 / Download install script  | 从 `uudeck.com` 下载并执行 UU 加速器安装脚本 / Download and run the UU Accelerator install script from `uudeck.com` |
-
-#### Step 2: XDG 用户目录转英文 / Migrate XDG Dirs to English
-
-| 操作 / Action                                         | 说明 / Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| | 📦 安装 xdg-user-dirs / Install xdg-user-dirs            | 确保 `xdg-user-dirs` 已安装 / Ensure `xdg-user-dirs` is installed                                                                                                                                                                                                                                                                                                                                                                                              |
-| | 💾 备份原配置 / Backup old config                        | 将当前 `~/.config/user-dirs.dirs` 备份为 `user-dirs.dirs.bak.<timestamp>` / Backup current `~/.config/user-dirs.dirs` to `user-dirs.dirs.bak.<timestamp>`                                                                                                                                                                                                                                                                                                                 |
-| | ✏️ 写入英文配置 / Write English config                   | 直接写入 `~/.config/user-dirs.dirs`，所有路径为英文（Desktop、Downloads、Projects 等），不依赖 locale / Directly write `~/.config/user-dirs.dirs` with all English paths (Desktop, Downloads, Projects, etc.), locale-independent                                                                                                                                                                                                                                                                                              |
-| | 📂 迁移目录内容 / Migrate directory contents             | 对比新旧配置，对每个路径变化的目录：创建英文目录 → 移动所有内容（含隐藏文件）→ 删除旧的中文目录 / Compare old vs new config; for each changed directory: create English dir → move all contents (including hidden files) -> remove old Chinese dir                                                                                                                                                                                                       |
-| | ✅ 完成提示 / Completion notice                          | 显示迁移统计，告知备份文件位置，提示重新登录生效 / Show migration stats, backup location, re-login hint                                                                                                                                                                                                                                                                                                                                                             |
-
-#### Step 3: Fcitx5 输入法环境变量 / Fcitx5 IM Environment Variables
-
-| 操作 / Action                                   | 说明 / Description                                                                                                                                                                                                                                                                              |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| | 💾 备份原配置 / Backup old config                 | 若 `~/.config/environment.d/fcitx.conf` 已存在则备份为 `fcitx.conf.bak.<timestamp>` / Backup existing `~/.config/environment.d/fcitx.conf` to `fcitx.conf.bak.<timestamp>`                                                                                                            |
-| | ✏️ 写入环境变量 / Write environment variables     | 在 `~/.config/environment.d/fcitx.conf` 写入 `XMODIFIERS=@im=fcitx5`、`GTK_IM_MODULE=fcitx5`、`QT_IM_MODULE=fcitx5`、`SDL_IM_MODULE=fcitx5` / Write `XMODIFIERS=@im=fcitx5`, `GTK_IM_MODULE=fcitx5`, `QT_IM_MODULE=fcitx5`, `SDL_IM_MODULE=fcitx5` to `~/.config/environment.d/fcitx.conf` |
-| | ✅ 完成提示 / Completion notice                    | 提示重新登录后生效（environment.d 由 systemd 用户会话加载）/ Re-login to take effect (environment.d is loaded by systemd user session)                                                                                                                                                   |
-
-#### Step 4: 卸除 LightDM / Remove LightDM
-
-> 顺序说明：先跑「登录管理器 → 安装 ly」+「配置并启用」（后者会 `enable ly@tty1` 并停用其它登录器），再来卸除。**不需要先手动停 LightDM** —— 这一步自己会 `systemctl disable lightdm` 后再卸载；只有系统上一个登录管理器都没启用时才中止。
-> Order: run Login Manager → Install ly, then Configure & enable (it enables `ly@tty1` and disables rivals), then remove. **You never have to stop LightDM manually** — this step disables it right before uninstalling; it only aborts when no greeter is enabled at all.
-
-| 操作 / Action | 说明 / Description |
-| --- | --- |
-| ✅ 确认已有登录器 / Another DM enabled | 检查 `ly@tty1` / `greetd` / `sddm` / `gdm` 是否有已启用的；一个都没有就中止（先跑「登录管理器」）/ Aborts unless one of `ly@tty1` / `greetd` / `sddm` / `gdm` is enabled |
-| ⏹️ 停用 lightdm / Disable service | `systemctl disable lightdm`（没装也不报错）/ No-op when not installed |
-| 🗑️ 卸载包 / Remove packages | 用 `pacman -Rns` 卸掉已安装的 `lightdm`、`lightdm-gtk-greeter`、`lightdm-webkit2-greeter` / Removes whichever of those packages are installed |
-| 🧹 清理目录 / Clean up | 删除 `/usr/share/lightdm-webkit`、`/usr/local/share/lightdm-webkit`、`/etc/lightdm` / Deletes those directories |
-| ✅ 校验 / Verify | 确认包已卸载、`lightdm` 不再设为开机启动 / Confirms the packages are gone and lightdm is no longer enabled |
-
-> 卸除后开机直接用「登录管理器」里的那套（ly / greetd / sddm…）。本工具不再管理 LightDM，需要装回时自己 `sudo pacman -S lightdm lightdm-gtk-greeter`。
-> After removal the boot goes to whatever the Login Manager category set up (ly / greetd / sddm...). This tool no longer manages LightDM; install `lightdm lightdm-gtk-greeter` manually if you ever need it back.
-
-#### Step 5: 只保留 ly / Keep ly Only
-
-> 只留 `ly@tty1`：停用并卸掉其它登录器，然后清掉它们留下的软链和配置。先跑「登录管理器 → 配置并启用」，否则本步会直接中止。
-> Keeps only `ly@tty1`: disables and uninstalls the other greeters, then removes their leftover symlink and config. Run Login Manager → Configure & enable first, otherwise this step aborts.
-
-| 操作 / Action | 说明 / Description |
-| --- | --- |
-| ✅ 确认 ly 已启用 / ly enabled | `systemctl is-enabled ly@tty1`，没启用就中止 / Aborts unless `ly@tty1` is enabled |
-| ⏹️ 停用 + 清软链 / Disable & drop stale alias | `disable` 掉已启用的对手（lightdm / greetd / sddm / gdm），再删掉仍指向它们的 `display-manager.service` 软链 / Disables any enabled rival and removes a `display-manager.service` link still pointing at one |
-| 🗑️ 卸载包 / Remove packages | `pacman -Rns` 掉已安装的 `lightdm*` / `greetd` + `greetd-regreet` + `cage` / `sddm` / `gdm` / Uninstalls whichever rival packages are installed |
-| 🧹 清理目录 / Clean up | 删除 `/etc/lightdm`、`/etc/greetd`、`/var/log/lightdm`、`/var/log/greetd`，并删掉 `greetd-regreet` 留下的 `greeter` 服务账号（注意它的 home 是 `/`，所以用 `userdel` 而**不是** `userdel -r`）/ Deletes those directories plus the leftover `greeter` service account from `greetd-regreet` (its home is `/`, so plain `userdel`, never `userdel -r`) |
-| ✅ 校验 / Verify | 确认没有对手仍在 enabled / 已安装、没有残留的 `greeter` 账号、软链不指向别人、`ly@tty1` 自启 / Confirms no rival is enabled or installed, the `greeter` account is gone, the alias doesn't point elsewhere and ly is enabled |
-
-> ⚠️ 关键坑：`ly@.service` 上游没有 `Alias=display-manager.service`，所以 `systemctl enable ly@tty1` **不会**接管这张软链；而 `graphical.target` 带 `Wants=display-manager.service`。旧登录器的软链留着时，开机照样会按软链把它拉起来，两个登录器一起抢 tty1（`systemctl is-enabled greetd` 也还是 enabled）。停用旧登录器后再确认：`ls -l /etc/systemd/system/display-manager.service`。
-> ⚠️ Key trap: upstream `ly@.service` has no `Alias=display-manager.service`, so `systemctl enable ly@tty1` never takes over that symlink — while `graphical.target` has `Wants=display-manager.service`. With the old greeter's link still in place it gets pulled in anyway and both fight for tty1. Disable the old greeter, then check `ls -l /etc/systemd/system/display-manager.service`.
->
-> 当前会话是旧登录器拉起的也没关系：卸包不会把正在跑的会话踢掉，重启后就只剩 ly 了。软链删空后 `systemctl status display-manager` 会显示 `not-found`，这是正常的 —— ly 靠 `multi-user.target` 拉起。
-> If your current session was started by the old greeter that's fine — removing the package doesn't kill a running session; after a reboot only ly remains. With no alias left, `systemctl status display-manager` reports `not-found` — that's expected, ly is pulled in by `multi-user.target`.
-
-#### Step 6: 登录失败锁定 / faillock Limits
-
-> Arch 的 `/etc/pam.d/system-auth` 默认启用 `pam_faillock`（`deny = 3` / `unlock_time = 600`）。登录界面点错三次密码就锁账号 10 分钟；因为 `sudo` 走同一套 PAM 栈，**锁住后 `sudo` 也会失败**。
-> Arch enables `pam_faillock` in `/etc/pam.d/system-auth` by default (`deny = 3`, `unlock_time = 600`). Three wrong passwords at the greeter lock the account for 10 minutes — and since `sudo` uses the same PAM stack, **`sudo` fails too**.
-
-| 操作 / Action | 说明 / Description |
-| --- | --- |
-| 🔓 清除失败记录 / Reset failures | `faillock --reset --user $(id -un)`，立刻解除当前锁定 / Clears the current user's failure counter |
-| ⚙️ 放宽阈值 / Relax thresholds | 先把 `/etc/security/faillock.conf` 备份成 `.archinit.bak`，再写入 `deny = 5`、`unlock_time = 120`、`fail_interval = 900` / Backs the file up, then writes the relaxed values |
-| ✅ 校验 / Verify | 确认 `deny = 5` 与 `unlock_time = 120` 已生效 / Confirms both lines are present |
-
-> 想回默认就把 `/etc/security/faillock.conf.archinit.bak` 拷回去；也可以自己改这两个值（`deny` 次数、`unlock_time` 秒数）。
-> Restore the backup to get the defaults back; both values can be edited by hand.
 
 ---
 
