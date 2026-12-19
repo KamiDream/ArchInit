@@ -20,7 +20,7 @@ class Catalog:
             Category("基础初始化 / Basic Initialization", [
                 Step("niri 核心组件 / Niri Core Components", BasicSteps.core),
                 Step("系统拓展组件 / System Extensions", BasicSteps.extensions),
-                Step("Kitty 字体选择 / Kitty Font Selector", BasicSteps.kitty_font),
+                Step("Kitty 字体 / Kitty Font", BasicSteps.kitty_font),
                 Step("AUR 助手 / AUR Helper (yay / paru)", BasicSteps.aur),
                 Step("NTFS 增强工具 / NTFS Enhanced Tools", BasicSteps.ntfs),
                 Step("雾凇拼音 / Rime-ice Input Method", BasicSteps.rime),

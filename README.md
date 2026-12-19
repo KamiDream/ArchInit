@@ -69,8 +69,8 @@ python3 archinit.py
 > 步骤的运行提示/错误/结果都显示在界面内（任务面板、选择器顶部的黄色提示行、主界面底部的状态行），不会直接刷到终端上；底部状态行按任意键消失。
 > Step hints, errors and results are shown **inside the UI** (task panel, yellow notice line in the picker, status line at the bottom) instead of being printed to the terminal; any key dismisses the status line.
 >
-> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（`kitten choose-fonts`、UU 官方安装脚本、DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；其中 UU 与 DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
-> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (`kitten choose-fonts`, the UU installer, the DMS installer) hand the terminal back temporarily; the UU and DMS installers run inside a **dedicated pty** (own controlling terminal, with your keyboard and their output forwarded), so their `open("/dev/tty")` never fails with "unable to open new tty".
+> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（UU 官方安装脚本、DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；其中 UU 与 DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
+> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the UU installer, the DMS installer) hand the terminal back temporarily; the UU and DMS installers run inside a **dedicated pty** (own controlling terminal, with your keyboard and their output forwarded), so their `open("/dev/tty")` never fails with "unable to open new tty".
 >
 > 八大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
@@ -139,11 +139,15 @@ python3 archinit.py
 | 🔤 安装字体 / Install fonts                     | `wqy-microhei`、`wqy-microhei-lite`、`wqy-bitmapfont`、`wqy-zenhei`、`ttf-arphic-ukai`、`ttf-arphic-uming`、`noto-fonts-cjk`、`ttf-jetbrains-mono-nerd`、`ttf-fira-code`、`inter-font` 等中英文与 Nerd 字体 / Chinese & Nerd fonts 、`noto-fonts-emoji` |
 | 📁 配置 XDG 用户目录 / Configure XDG user dirs  | 安装 `xdg-user-dirs`，以英文 locale 运行 `xdg-user-dirs-update`，生成英文文件夹名（Desktop、Downloads 等），系统 locale 保持中文 / Install `xdg-user-dirs`, run `xdg-user-dirs-update` with English locale so folder names are English, system locale stays Chinese |
 
-#### Step 3: Kitty 字体选择 / Kitty Font Selector
+#### Step 3: Kitty 字体 / Kitty Font
 
-| 操作 / Action          | 说明 / Description                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 🎨 选择字体 / Select font | 使用 `kitten choose-fonts` 交互式选择 `JetBrains Mono` Nerd 字体 / Interactively select `JetBrains Mono` Nerd Font |
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🎨 安装字体 / Install font | `pacman -S kitty ttf-jetbrains-mono-nerd`（同时保证 Kitty 已安装）/ also makes sure Kitty itself is installed |
+| ✏️ 写入配置 / Write config | 把 `font_family JetBrainsMono Nerd Font Mono` 写进 `~/.config/kitty/kitty.conf`（先清掉旧的 `font_family` 行，幂等）。**不再跑交互式 `kitten choose-fonts`** —— 它在 TTY（纯控制台）里会卡死（Enter 不生效、q 也退不出去）/ Sets `font_family JetBrainsMono Nerd Font Mono` in `~/.config/kitty/kitty.conf` (old `font_family` lines are stripped first; idempotent). **The interactive `kitten choose-fonts` is gone** — it hangs on a plain TTY |
+
+> 重启 Kitty 生效。想换字体就改 `kitty.conf` 里的 `font_family`（可用家族名：`JetBrainsMono Nerd Font`、`JetBrainsMono Nerd Font Mono`、`JetBrainsMono Nerd Font Propo`），`fc-list | grep -i jetbrains` 可以看有哪些。
+> Restart Kitty to apply. To switch fonts edit `font_family` in `kitty.conf`; `fc-list | grep -i jetbrains` lists the available families.
 
 #### Step 4: AUR 助手 / AUR Helper (yay / paru)
 
@@ -451,10 +455,10 @@ python3 archinit.py
 2. 运行 `fastfetch` 查看系统信息，确认环境正常 / Run `fastfetch` to verify the environment.
 3. 若配置了 fcitx5，在桌面环境中添加输入法并启用 Rime / If fcitx5 was configured, add the input method and enable Rime.
 
-### Q：Kitty 字体选择器无法启动？/ Kitty font selector won't launch?
+### Q：Kitty 字体不对 / 想换字体？/ Kitty font looks wrong or you want another one?
 
-确保已安装 Kitty：`sudo pacman -S kitty`，或在 [`archinit.py`](archinit.py) 的「基础初始化 / Basic Initialization」分类的 **Step 3**（Kitty 字体选择）前手动安装。
-Make sure Kitty is installed: `sudo pacman -S kitty`, or install it manually before **Step 3** (Kitty font selector) of the "Basic Initialization" category in [`archinit.py`](archinit.py).
+本工具会直接装 `ttf-jetbrains-mono-nerd` 并把 `font_family JetBrainsMono Nerd Font Mono` 写进 `~/.config/kitty/kitty.conf`（不再用 `kitten choose-fonts`，那个全屏界面在 TTY 里会卡死）。换字体直接改 `kitty.conf` 的 `font_family` 即可，重启 Kitty 生效。
+This tool installs `ttf-jetbrains-mono-nerd` and writes `font_family JetBrainsMono Nerd Font Mono` into `~/.config/kitty/kitty.conf` (the old interactive `kitten choose-fonts` hung on a plain TTY and was dropped). To change it, edit `font_family` and restart Kitty.
 
 ### Q：NVIDIA 驱动安装后黑屏？/ Black screen after NVIDIA driver install?
 
