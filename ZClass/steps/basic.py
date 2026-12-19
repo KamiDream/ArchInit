@@ -23,8 +23,12 @@ class BasicSteps:
         ok = TaskView.run("基础初始化 · niri 核心组件 / Core Components", [
             ("安装 kimageformats / power-profiles-daemon / cava",
              lambda: Shell.pacman("kimageformats power-profiles-daemon cava")),
+            ("安装 xdg-desktop-portal-gnome",
+             lambda: Shell.pacman("xdg-desktop-portal-gnome")),
+            ("安装密钥库 / gnome-keyring / libsecret / seahorse",
+             lambda: Shell.pacman("gnome-keyring libsecret seahorse")),
         ])
-        Status.set("✅ niri 核心组件已安装 / core components installed" if ok
+        Status.set("✅ niri 核心组件已安装（密钥库重新登录后自动启动）/ installed" if ok
                    else "❌ core 组件安装失败 / install failed")
         return ok
 
@@ -188,12 +192,4 @@ class BasicSteps:
                    else "❌ 雾凇拼音配置失败 / failed")
         return ok
 
-    @classmethod
-    def keyring(cls):
-        ok = TaskView.run("基础初始化 · 安装密钥库 / Install Keyring", [
-            ("安装 gnome-keyring / libsecret / seahorse",
-             lambda: Shell.pacman("gnome-keyring libsecret seahorse")),
-        ])
-        Status.set("✅ 密钥库已安装，重新登录后 gnome-keyring-daemon 自动启动 / re-login to start"
-                   if ok else "❌ 密钥库安装失败 / install failed")
-        return ok
+    # （密钥库已合入 niri 核心组件 / keyring is part of the core components now）

@@ -24,7 +24,6 @@ class Catalog:
                 Step("AUR 助手 / AUR Helper (yay / paru)", BasicSteps.aur),
                 Step("NTFS 增强工具 / NTFS Enhanced Tools", BasicSteps.ntfs),
                 Step("雾凇拼音 / Rime-ice Input Method", BasicSteps.rime),
-                Step("安装密钥库 / Install Keyring", BasicSteps.keyring),
             ]),
             Category("KVM 安装 / KVM Install", [
                 Step("KVM 虚拟化 / KVM Virtualization", KvmSteps.install),

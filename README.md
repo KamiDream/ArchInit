@@ -60,7 +60,7 @@ python3 archinit.py
 >
 > 八大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
-> - **🧱 基础初始化 / Basic Initialization**：niri 核心组件、系统拓展组件、Kitty 字体、AUR 助手、NTFS 增强工具、雾凇拼音、密钥库
+> - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、系统拓展组件、Kitty 字体、AUR 助手、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
@@ -70,7 +70,7 @@ python3 archinit.py
 >
 > Eight categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved):
 > - **Desktop Install**: Register DMS service
-> - **Basic Initialization**: Niri core components, system extensions, Kitty font, AUR helper, NTFS tools, Rime-ice, keyring
+> - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), system extensions, Kitty font, AUR helper, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
@@ -109,6 +109,8 @@ python3 archinit.py
 | 操作 / Action                        | 说明 / Description                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------- |
 | 📦 安装核心组件 / Install core packages | `kimageformats`（KDE 图像格式插件 / KDE image format plugins）、`power-profiles-daemon`（电源管理 / power management）、`cava`（终端音频可视化 / audio visualizer） |
+| 🖼️ 安装 xdg-desktop-portal-gnome | `xdg-desktop-portal-gnome`（niri 下 GTK/GNOME 应用的桌面门户后端：文件选择器、截图、全局搜索等 / desktop portal backend for GTK/GNOME apps under niri） |
+| 🔐 安装密钥库 / Install keyring packages | `gnome-keyring`、`libsecret`、`seahorse`（密钥环守护进程、Secret Service API 库、图形化管理工具；重新登录后 `gnome-keyring-daemon` 自动启动 / keyring daemon, Secret Service API library, GUI manager; starts on next login） |
 
 #### Step 2: 系统拓展组件 / System Extensions
 
@@ -148,13 +150,6 @@ python3 archinit.py
 | ------------------------------------- | ------------------ |
 | 🀄 安装雾凇拼音 / Install Rime-ice       | 通过 `yay -S rime-ice-pinyin-git` 安装雾凇拼音输入法词库 / Install Rime-ice input method dictionary |
 | 📋 复制 Fcitx5 配置 / Copy Fcitx5 config | 将 [`fcitx5/default.custom.yaml`](fcitx5/default.custom.yaml) 复制到 `~/.local/share/fcitx5/rime/default.custom.yaml` / Copy Fcitx5 Rime-ice config |
-
-#### Step 7: 安装密钥库 / Install Keyring
-
-| 操作 / Action                              | 说明 / Description |
-| ------------------------------------------ | ------------------ |
-| 📦 安装密钥库 / Install keyring packages      | `gnome-keyring`、`libsecret`、`seahorse`（密钥环守护进程、Secret Service API 库、图形化管理工具 / keyring daemon, Secret Service API library, GUI manager） |
-| ▶️ 查看服务状态 / Check service status        | `systemctl --user status gnome-keyring-daemon.service` 查看服务运行状态 / Check the service status |
 
 ---
 
