@@ -10,9 +10,9 @@ from ..style import Style
 class DesktopSteps:
     @staticmethod
     def register_dms():
-        print(">>> Registering DMS as a user service dependency of Niri...")
+        print(">>> Registering Dux Shell as a user service dependency of Niri...")
         print("    Running the official installer (needs a real tty)...")
-        ok = Shell.run_in_tty("curl -fsSL https://install.danklinux.com | sh")
+        ok = Shell.run_in_tty("curl -fsSL https://install.duxlabs.dev | sh")
         if not ok:
             print(Style.yellow("    ⚠️  安装脚本未成功完成 / the installer did not finish"))
         return ok

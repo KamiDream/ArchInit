@@ -1,13 +1,41 @@
 """分类：显卡驱动安装 / GPU Drivers。"""
+import re
+
+from ..model import CANCELLED
+from ..picker import Picker
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
+
+_NVIDIA_OPEN_RE = re.compile(
+    r"\b(?:TU|GA|AD|GB|GH)\d{3}\b"
+    r"|\b(?:GTX\s*16\d0|RTX\s*(?:20|30|40|50)\d0|RTX\s*A\d+|TITAN\s*RTX)\b",
+    re.IGNORECASE)
 
 
 class GpuSteps:
     @classmethod
     def nvidia(cls):
         headers = []
+
+        def detect_nvidia_gpu():
+            """通过 lspci 检测 NVIDIA 显卡，返回 (显示名称列表, 是否推荐开源模块)。"""
+            if not Shell.which("lspci"):
+                return [], False
+            out = Shell.capture("lspci -nn 2>/dev/null")
+            lines = []
+            for line in out.splitlines():
+                if "10de:" not in line and "NVIDIA" not in line:
+                    continue
+                if re.search(r"(VGA compatible controller|3D controller|Display controller)",
+                             line, re.IGNORECASE):
+                    lines.append(line)
+            names = []
+            for line in lines:
+                desc = line.split(": ", 1)[-1]
+                desc = desc.replace("NVIDIA Corporation ", "")
+                names.append(desc.strip())
+            return names, bool(_NVIDIA_OPEN_RE.search("\n".join(lines)))
 
         def detect():
             if Shell.installed("linux"):
@@ -20,6 +48,36 @@ class GpuSteps:
 
         def install_headers():
             return Shell.pacman(" ".join(headers))
+
+        names, open_supported = detect_nvidia_gpu()
+        driver = "nvidia-open-dkms" if open_supported else "nvidia-dkms"
+        rows = [
+            ("nvidia-open-dkms",
+             "开源内核模块（GTX 1650 / RTX 20 系及更新）/ open kernel modules"),
+            ("nvidia-dkms",
+             "闭源内核模块（GTX 10 系等较旧显卡）/ proprietary kernel modules"),
+        ]
+        if names:
+            subtitle = (f"检测到显卡 / Detected: {'; '.join(names)}"
+                        f" · 推荐 / Recommended: {driver}")
+        else:
+            subtitle = "未检测到 NVIDIA 显卡，请手动选择 / No NVIDIA GPU detected — choose manually"
+        idx = Picker.choose(
+            "选择 NVIDIA 驱动 / Choose NVIDIA driver", rows,
+            initial=0 if open_supported else 1, subtitle=subtitle)
+        if not isinstance(idx, int):
+            return CANCELLED
+        driver = "nvidia-open-dkms" if idx == 0 else "nvidia-dkms"
+
+        def install_driver():
+            conflicts = (("nvidia-dkms", "nvidia", "nvidia-open") if driver == "nvidia-open-dkms"
+                         else ("nvidia-open-dkms", "nvidia-open"))
+            to_remove = [p for p in conflicts if Shell.installed(p)]
+            if to_remove:
+                ok, out = Shell.pacman(" ".join(to_remove), "-Rns --noconfirm")
+                if not ok:
+                    return False, Shell.brief(out)
+            return Shell.pacman(f"{driver} nvidia-utils nvidia-settings")
 
         def set_modules():
             cmd = "sed -i 's/^MODULES=()/MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)/' /etc/mkinitcpio.conf"
@@ -38,13 +96,12 @@ class GpuSteps:
         ok = TaskView.run("显卡驱动 · NVIDIA / NVIDIA Graphics Driver", [
             ("检测已安装内核 / detect kernels", detect),
             ("安装内核头文件 / install kernel headers", install_headers),
-            ("安装 nvidia-dkms / utils / settings",
-             lambda: Shell.pacman("nvidia-dkms nvidia-utils nvidia-settings")),
+            (f"安装 {driver} / utils / settings", install_driver),
             ("写入 MODULES=(nvidia …)", set_modules),
             ("从 HOOKS 移除 kms / drop kms", drop_kms),
             ("重新生成 initramfs / mkinitcpio -P", lambda: Shell.sudo("mkinitcpio -P")),
         ])
-        Status.set("✅ NVIDIA 驱动已安装，重启后生效 / installed — reboot to apply" if ok
+        Status.set(f"✅ NVIDIA 驱动（{driver}）已安装，重启后生效 / installed — reboot to apply" if ok
                    else "❌ NVIDIA 驱动安装失败 / install failed")
         return ok
 

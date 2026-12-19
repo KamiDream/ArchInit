@@ -55,11 +55,11 @@ python3 archinit.py
 > 步骤的运行提示/错误/结果都显示在界面内（任务面板、选择器顶部的黄色提示行、主界面底部的状态行），不会直接刷到终端上；底部状态行按任意键消失。
 > Step hints, errors and results are shown **inside the UI** (task panel, yellow notice line in the picker, status line at the bottom) instead of being printed to the terminal; any key dismisses the status line.
 >
-> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（DMS 注册脚本）会临时把终端交还给它，结束后自动回到面板；DMS 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
-> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the DMS installer) hand the terminal back temporarily; the DMS installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
+> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（Dux Shell 注册脚本）会临时把终端交还给它，结束后自动回到面板；Dux Shell 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
+> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the Dux Shell installer) hand the terminal back temporarily; the Dux Shell installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
 >
 > 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」已改为 FAQ 中的手动命令）：
-> - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
+> - **🖥️ 桌面安装 / Desktop Install**：注册 Dux Shell 服务
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
@@ -70,7 +70,7 @@ python3 archinit.py
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
 > Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
-> - **Desktop Install**: Register DMS service
+> - **Desktop Install**: Register Dux Shell service
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
@@ -90,14 +90,14 @@ python3 archinit.py
 > 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
 > Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
 >
-> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。DMS 脚本仍跑在独立 pty 里，保证 `open("/dev/tty")` 可用。
-> This category **prints straight to the terminal** (no task panel): the installer's own progress and prompts stay on screen. The DMS script still runs in a dedicated pty so `open("/dev/tty")` works.
+> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。Dux Shell 脚本仍跑在独立 pty 里，保证 `open("/dev/tty")` 可用。
+> This category **prints straight to the terminal** (no task panel): the installer's own progress and prompts stay on screen. The Dux Shell script still runs in a dedicated pty so `open("/dev/tty")` works.
 
-#### Step 1: 注册 DMS 服务 / Register DMS Service
+#### Step 1: 注册 Dux Shell 服务 / Register Dux Shell Service
 
-| 操作 / Action            | 说明 / Description                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 🔗 安装 DMS / Install DMS | 通过官方脚本安装 DMS / Install DMS via the official script：`curl -fsSL https://install.danklinux.com \| sh`                                              |
+| 操作 / Action                          | 说明 / Description                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 🔗 安装 Dux Shell / Install Dux Shell | 通过官方脚本安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS) via the official script：`curl -fsSL https://install.duxlabs.dev \| sh`                                              |
 
 ---
 
@@ -187,8 +187,9 @@ python3 archinit.py
 
 | 操作 / Action                            | 说明 / Description                                                                                                                                                                                                                                                                                        |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 🖥️ 检测显卡并选择驱动 / Detect GPU & choose driver | 通过 `lspci` 检测 NVIDIA 显卡型号并给出推荐，光标列表确认：**GTX 1650 / RTX 20 系及更新（Turing 及之后）选 `nvidia-open-dkms`**，GTX 10 系等较旧显卡选 `nvidia-dkms`；`Esc` 取消 / Detects the NVIDIA GPU via `lspci` and lets you confirm: **`nvidia-open-dkms` for GTX 1650 / RTX 20 series and newer (Turing+)**, `nvidia-dkms` for older cards; `Esc` cancels |
 | 📦 安装内核头文件 / Install kernel headers  | **自动检测**已安装的内核（`linux` / `linux-zen`），按需安装对应的 headers；若未检测到任何内核则跳过并返回菜单 / **Auto-detect** installed kernels (`linux` / `linux-zen`), install matching headers only; skip with menu return if no kernel found |
-| 🎮 安装 NVIDIA 驱动 / Install NVIDIA driver | `nvidia-dkms`、`nvidia-utils`、`nvidia-settings`                                                                                                                                                                                                                                                    |
+| 🎮 安装 NVIDIA 驱动 / Install NVIDIA driver | 安装所选驱动（`nvidia-open-dkms` 或 `nvidia-dkms`）+ `nvidia-utils` + `nvidia-settings`；切换驱动类型时会先移除冲突的旧驱动包 / Installs the chosen driver (`nvidia-open-dkms` or `nvidia-dkms`) plus `nvidia-utils` and `nvidia-settings`; removes conflicting driver packages when switching |
 | ⚙️ 配置 initramfs / Configure initramfs     | 在 `/etc/mkinitcpio.conf` 中添加 nvidia 模块，**自动移除 HOOKS 中的 kms**（避免冲突），重新生成 initramfs / Add nvidia modules to `/etc/mkinitcpio.conf`, **auto-remove kms from HOOKS** (avoids conflict), regenerate initramfs          |
 
 #### Step 2: Intel 核显驱动 / Intel Integrated Graphics
@@ -382,7 +383,7 @@ python3 archinit.py
 | 🖥️ 启用：安装 desktop 覆盖 / Enable: install desktop override | 写入 `~/.local/share/applications/stm32cubemx.desktop`（与包内 `/usr/share/applications/stm32cubemx.desktop` 同 file ID，用户级优先），`Exec` 指向 wrapper，启动器启动也带修复；包升级不会冲掉用户级覆盖 / User-level desktop entry with the same file ID, `Exec` pointing to the wrapper; survives package upgrades |
 | ✅ 启停校验 / Verify | 启用后校验变量注入与 desktop 指向 wrapper；停用时删除 wrapper 和 desktop 覆盖、清理 desktop 缓存及空目录，并确认无残留，完全恢复原样 / On enable verifies env injection and desktop Exec; on disable removes both files plus desktop caches/empty dirs and verifies nothing remains |
 
-> 需要先安装 `stm32cubemx` 包；重新打开启动器（DMS/Quickshell 等）或重新登录后生效。改过 wrapper 后重新执行本步骤即可覆盖更新。
+> 需要先安装 `stm32cubemx` 包；重新打开启动器（Dux Shell/Quickshell 等）或重新登录后生效。改过 wrapper 后重新执行本步骤即可覆盖更新。
 > Requires the `stm32cubemx` package; restart the launcher or re-login to apply. Re-run the step to update the wrapper.
 
 **卸载 / 恢复 / Uninstall**:

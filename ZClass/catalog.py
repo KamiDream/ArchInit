@@ -16,7 +16,7 @@ class Catalog:
     def build():
         return [
             Category("桌面安装 / Desktop Install", [
-                Step("注册 DMS 服务 / Register DMS Service", DesktopSteps.register_dms),
+                Step("注册 Dux Shell 服务 / Register Dux Shell Service", DesktopSteps.register_dms),
             ]),
             Category("基础初始化 / Basic Initialization", [
                 Step("niri 核心组件 / Niri Core Components", BasicSteps.core),
