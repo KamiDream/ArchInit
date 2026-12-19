@@ -21,11 +21,27 @@ def _aur(pkg):
 class BasicSteps:
     @classmethod
     def core(cls):
+        def hide_nautilus():
+            """把 xdg-desktop-portal-gnome 依赖带进来的 Nautilus 从启动菜单隐藏。
+
+            nautilus 是 xdg-desktop-portal-gnome 的硬依赖，不能卸载；
+            在用户级 applications 目录写同名 .desktop 覆盖 NoDisplay=true。
+            """
+            path = os.path.join(HOME, ".local/share/applications/org.gnome.Nautilus.desktop")
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            Shell.write_file(path,
+                             "[Desktop Entry]\n"
+                             "Type=Application\n"
+                             "Name=Files\n"
+                             "NoDisplay=true\n")
+            return True
+
         ok = TaskView.run("基础初始化 · niri 核心组件 / Core Components", [
             ("安装 kimageformats / power-profiles-daemon / cava",
              lambda: Shell.pacman("kimageformats power-profiles-daemon cava")),
             ("安装 xdg-desktop-portal-gnome",
              lambda: Shell.pacman("xdg-desktop-portal-gnome")),
+            ("隐藏启动菜单里的 Nautilus / hide Nautilus from launcher", hide_nautilus),
             ("安装密钥库 / gnome-keyring / libsecret / seahorse",
              lambda: Shell.pacman("gnome-keyring libsecret seahorse")),
         ])
@@ -37,7 +53,7 @@ class BasicSteps:
     def extensions(cls):
         def default_fm():
             rc, out = Shell.capture_all(
-                "xdg-mime default pcmanfm-qt.desktop inode/directory 2>/dev/null || true")
+                "xdg-mime default dev.duxlabs.files.desktop inode/directory 2>/dev/null || true")
             return rc == 0, Shell.brief(out)
 
         def setup_udiskie():
@@ -94,10 +110,12 @@ class BasicSteps:
             return True
 
         ok = TaskView.run("基础初始化 · 系统拓展组件 / System Extensions", [
-            ("安装 fastfetch / fcitx5 / fuse2 / vim / firefox / pcmanfm-qt / udisks2",
+            ("安装 dux-files-bin（AUR，Wayland 文件管理器）/ install file manager",
+             lambda: _aur("dux-files-bin")),
+            ("安装 fastfetch / fcitx5 / fuse2 / vim / firefox / udisks2",
              lambda: Shell.pacman("fastfetch fcitx5-im fcitx5-rime fuse2 vim firefox "
-                                  "pcmanfm-qt udisks2")),
-            ("设 pcmanfm-qt 为默认文件管理器 / set default file manager", default_fm),
+                                  "udisks2")),
+            ("设 dux-files 为默认文件管理器 / set default file manager", default_fm),
             ("安装归档工具 xarchiver + 7zip", lambda: Shell.pacman("xarchiver 7zip")),
             ("安装自动挂载 udiskie + gvfs 并启用服务 / auto-mounter", setup_udiskie),
             ("启用中文 locale（zh_CN.UTF-8）/ enable locale", set_locale),

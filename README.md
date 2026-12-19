@@ -41,20 +41,6 @@ cd ArchInit
 python3 archinit.py
 ```
 
-### 配置 pcmanfm-qt / Configure pcmanfm-qt
-
-> 「系统拓展组件」会装好 `pcmanfm-qt` + `kitty` + `xarchiver` + `7zip`，但还需要在 `pcmanfm-qt` 里手动改三个默认项，否则双击压缩包、开终端都不好使。
-> The System Extensions step installs `pcmanfm-qt` + `kitty` + `xarchiver` + `7zip`, but three defaults still need to be set by hand in `pcmanfm-qt` so that double-clicking archives and opening a terminal work.
-
-1. 打开 `pcmanfm-qt` → 菜单 **编辑 / Edit** → **偏好设置 / Preferences** → **高级 / Advanced**
-2. 按下图改成这三项：
-   - **终端 → 命令 / Terminal → Command**：`kitty`
-   - **切换用户命令 / Switch user command**：`lxqt-sudo %s`（默认值不用动）
-   - **默认压缩程序 / Default archiver**：`xarchiver`（搭配已装的 `7zip`，双击 `.zip` / `.7z` / `.tar.*` 才会弹归档窗口）
-3. 点 **确定 / OK** 保存，重开 `pcmanfm-qt` 生效。
-
-![pcmanfm-qt 高级设置 / Advanced preferences](old/screenshot.png)
-
 > ⚠️ **注意 / Note**：
 >
 > - **`archinit.py`**：统一交互式安装器（Python 3 + 标准库 `curses`，**零第三方依赖**）。启动后先进**主题风格的启动页**（`ArchInit_KamiDream` 品牌 + `═` 分隔线）：sudo 已缓存则短暂展示后进主菜单，需要密码则**直接在启动页里输**（掩码显示，不切屏）；进去后用 ↑/↓ 选择分类，Enter 进入；分类内再用 ↑/↓ 选择步骤，Enter 执行，q/Esc 返回上一级。执行步骤时会自动退出全屏界面，回到普通终端，`pacman`/`chsh`/`kitten`/`sudo` 等交互均正常。
@@ -74,7 +60,7 @@ python3 archinit.py
 >
 > 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 DMS 服务
-> - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、系统拓展组件、Kitty 字体、AUR 助手、NTFS 增强工具、雾凇拼音
+> - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
@@ -85,7 +71,7 @@ python3 archinit.py
 >
 > Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved):
 > - **Desktop Install**: Register DMS service
-> - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), system extensions, Kitty font, AUR helper, NTFS tools, Rime-ice
+> - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
@@ -126,22 +112,31 @@ python3 archinit.py
 | ------------------------------------ | ------------------------------------------------------------------------------- |
 | 📦 安装核心组件 / Install core packages | `kimageformats`（KDE 图像格式插件 / KDE image format plugins）、`power-profiles-daemon`（电源管理 / power management）、`cava`（终端音频可视化 / audio visualizer） |
 | 🖼️ 安装 xdg-desktop-portal-gnome | `xdg-desktop-portal-gnome`（niri 下 GTK/GNOME 应用的桌面门户后端：文件选择器、截图、全局搜索等 / desktop portal backend for GTK/GNOME apps under niri） |
+| 🙈 隐藏 Nautilus 启动菜单入口 / Hide Nautilus from launcher | `xdg-desktop-portal-gnome` 依赖 `nautilus`，会多出一个「Files」启动器入口；不能卸载该包，写用户级 `~/.local/share/applications/org.gnome.Nautilus.desktop`（`NoDisplay=true`）在启动菜单中隐藏它 / `xdg-desktop-portal-gnome` depends on `nautilus`, which adds a "Files" launcher entry; the package can't be removed, so a user-level `~/.local/share/applications/org.gnome.Nautilus.desktop` (`NoDisplay=true`) hides it from menus |
 | 🔐 安装密钥库 / Install keyring packages | `gnome-keyring`、`libsecret`、`seahorse`（密钥环守护进程、Secret Service API 库、图形化管理工具；重新登录后 `gnome-keyring-daemon` 自动启动 / keyring daemon, Secret Service API library, GUI manager; starts on next login） |
 
-#### Step 2: 系统拓展组件 / System Extensions
+#### Step 2: AUR 助手 / AUR Helper (yay / paru)
+
+| 操作 / Action                           | 说明 / Description                                                                                                                                                            |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ⚙️ 配置 pacman 源 / Configure pacman repos | 启用 `[multilib]`、添加 `[archlinuxcn]` 源（中科大、清华、哈工大、华为云镜像）/ Enable `[multilib]`, add `[archlinuxcn]` source |
+| 📦 安装 AUR 助手 / Install AUR helpers     | `base-devel`、`yay`、`paru`、`clash-verge-rev` |
+
+#### Step 3: 系统拓展组件 / System Extensions
 
 | 操作 / Action                                | 说明 / Description                                                                                                                                                                                                                                                                     |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📦 安装基础包 / Install base packages           | `fastfetch`, `fcitx5-im`（中文输入法 / Chinese input）、`fcitx5-rime`、`fuse2`、`vim`、`firefox`、`pcmanfm-qt`（轻量 Qt6 文件管理器 / lightweight Qt6 file manager）、`udisks2`（可移动设备挂载 / removable media mounting） |
-| 🔧 设置默认文件管理器 / Set default file manager | 将 `pcmanfm-qt` 设为 `inode/directory` 的默认处理程序 / Set `pcmanfm-qt` as the default handler for `inode/directory` |
-| 📦 安装归档解压工具 / Install archive tool | 安装 `xarchiver`（图形化归档/解压缩工具）+ `7zip`（解压 .7z 等格式的后端）：没有它时，在 pcmanfm-qt 中双击压缩包无响应 / Install `xarchiver` (graphical archive tool) + `7zip` (backend for .7z etc.); without it, double-clicking an archive in pcmanfm-qt does nothing |
+| 📦 安装文件管理器 / Install file manager        | 通过 AUR 助手安装 `dux-files-bin`（Dux Labs 的 Wayland 文件管理器，基于 Quickshell，自带归档、搜索、设备与 portal 文件选择器支持）/ Install `dux-files-bin` via the AUR helper (Wayland file manager from Dux Labs built with Quickshell, with built-in archive, search, devices and portal file chooser support) |
+| 📦 安装基础包 / Install base packages           | `fastfetch`, `fcitx5-im`（中文输入法 / Chinese input）、`fcitx5-rime`、`fuse2`、`vim`、`firefox`、`udisks2`（可移动设备挂载 / removable media mounting） |
+| 🔧 设置默认文件管理器 / Set default file manager | 将 `dev.duxlabs.files.desktop` 设为 `inode/directory` 的默认处理程序 / Set `dev.duxlabs.files.desktop` as the default handler for `inode/directory` |
+| 📦 安装归档解压工具 / Install archive tool | 安装 `xarchiver`（图形化归档/解压缩工具）+ `7zip`（解压 .7z 等格式的后端）；dux-files 本身也能直接浏览/解压归档 / Install `xarchiver` (graphical archive tool) + `7zip` (backend for .7z etc.); dux-files can also browse/extract archives itself |
 | 🧹 NTFS 工具说明 / NTFS tools note | NTFS 修复/恢复工具集由 `ntfsprogs-plus` 提供（本脚本 Step 5 安装），它与 `ntfs-3g` 冲突、只装其一；可用 `sudo ntfsfix -d /dev/sdXN` 清除 Windows 未安全弹出导致的脏盘标志 / NTFS repair/recovery tools are provided by `ntfsprogs-plus` (installed in Step 5), which conflicts with `ntfs-3g` (install only one); use `sudo ntfsfix -d /dev/sdXN` to clear the dirty flag from an unsafe Windows eject |
-| 💾 自动挂载守护进程 / Auto-mount daemon          | 安装 `udiskie` 与 `gvfs`，并注册 systemd user 服务 `/usr/bin/udiskie`（`Restart=on-failure`）实现「插入即自动挂载」。niri 下 pcmanfm-qt 的 `[Volume] MountRemovable=true` 依赖 LXQt 会话而不生效，需由 udiskie 驱动 / Install `udiskie` & `gvfs`, enable a systemd user service for `/usr/bin/udiskie` (WM-independent); under niri pcmanfm-qt's `[Volume] MountRemovable=true` relies on the LXQt session so udiskie drives it instead |
+| 💾 自动挂载守护进程 / Auto-mount daemon          | 安装 `udiskie` 与 `gvfs`，并注册 systemd user 服务 `/usr/bin/udiskie`（`Restart=on-failure`）实现「插入即自动挂载」；`gvfs` 同时供 dux-files 访问网络共享 / Install `udiskie` & `gvfs`, enable a systemd user service for `/usr/bin/udiskie` (WM-independent); `gvfs` also lets dux-files access network shares |
 | 🌐 配置 locale / Configure locale               | 自动取消注释 `/etc/locale.gen` 中的 `zh_CN.UTF-8`，运行 `locale-gen`，设置系统 locale / Auto-uncomment `zh_CN.UTF-8` in `/etc/locale.gen`, run `locale-gen`, set system locale |
 | 🔤 安装字体 / Install fonts                     | `wqy-microhei`、`wqy-microhei-lite`、`wqy-bitmapfont`、`wqy-zenhei`、`ttf-arphic-ukai`、`ttf-arphic-uming`、`noto-fonts-cjk`、`ttf-jetbrains-mono-nerd`、`ttf-fira-code`、`inter-font` 等中英文与 Nerd 字体 / Chinese & Nerd fonts 、`noto-fonts-emoji` |
 | 📁 配置 XDG 用户目录 / Configure XDG user dirs  | 安装 `xdg-user-dirs`，以英文 locale 运行 `xdg-user-dirs-update`，生成英文文件夹名（Desktop、Downloads 等），系统 locale 保持中文 / Install `xdg-user-dirs`, run `xdg-user-dirs-update` with English locale so folder names are English, system locale stays Chinese |
 
-#### Step 3: Kitty 字体 / Kitty Font
+#### Step 4: Kitty 字体 / Kitty Font
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
@@ -150,13 +145,6 @@ python3 archinit.py
 
 > 重启 Kitty 生效。想换字体就改 `kitty.conf` 里的 `font_family`（可用家族名：`JetBrainsMono Nerd Font`、`JetBrainsMono Nerd Font Mono`、`JetBrainsMono Nerd Font Propo`），`fc-list | grep -i jetbrains` 可以看有哪些。
 > Restart Kitty to apply. To switch fonts edit `font_family` in `kitty.conf`; `fc-list | grep -i jetbrains` lists the available families.
-
-#### Step 4: AUR 助手 / AUR Helper (yay / paru)
-
-| 操作 / Action                           | 说明 / Description                                                                                                                                                            |
-| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ⚙️ 配置 pacman 源 / Configure pacman repos | 启用 `[multilib]`、添加 `[archlinuxcn]` 源（中科大、清华、哈工大、华为云镜像）/ Enable `[multilib]`, add `[archlinuxcn]` source |
-| 📦 安装 AUR 助手 / Install AUR helpers     | `base-devel`、`yay`、`paru`、`clash-verge-rev` |
 
 #### Step 5: NTFS 增强工具 / NTFS Enhanced Tools
 
