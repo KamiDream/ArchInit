@@ -1,9 +1,10 @@
 """分类：修补工具 / Patch Tools。"""
 import os
+import shlex
 import shutil
 import time
 
-from ..config import HOME
+from ..config import HOME, USER
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
@@ -42,7 +43,7 @@ class PatchSteps:
             ok, out = Shell.sudo("mkdir -p /home/deck")
             if not ok:
                 return False, Shell.brief(out)
-            return Shell.sudo('chown "$(whoami)" /home/deck')
+            return Shell.sudo(f"chown {shlex.quote(USER)} /home/deck")
 
         def install():
             # 官方脚本可能要求交互，放到独立 pty 里跑（保证有控制终端）
@@ -311,7 +312,8 @@ class PatchSteps:
         )
 
         def reset():
-            ok, out = Shell.sudo('faillock --reset --user "$(id -un)"')
+            ok, out = Shell.sudo(
+                f"faillock --reset --user {shlex.quote(USER)}")
             return ok, Shell.brief(out)
 
         def write_conf():

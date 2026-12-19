@@ -1,9 +1,10 @@
 """分类：终端美化 / Terminal Beautification。"""
 import os
 import re
+import shlex
 import shutil
 
-from ..config import HOME, ROOT_DIR
+from ..config import HOME, ROOT_DIR, USER
 from ..model import CANCELLED
 from ..picker import Picker
 from ..shell import Shell
@@ -65,8 +66,9 @@ class TerminalSteps:
     @classmethod
     def zsh(cls):
         def set_shell():
-            # 用 usermod 代替 chsh，避免在界面里弹出密码提示
-            return Shell.sudo('usermod --shell /usr/bin/zsh "$(whoami)"')
+            # 用 usermod 代替 chsh，避免在界面里弹出密码提示。
+            # 用户名必须在 Python 里取好：命令跑在 sudo 里，$(whoami) 会变成 root。
+            return Shell.sudo(f"usermod --shell /usr/bin/zsh {shlex.quote(USER)}")
 
         def kitty_cursor():
             os.makedirs(os.path.join(HOME, ".config/kitty"), exist_ok=True)

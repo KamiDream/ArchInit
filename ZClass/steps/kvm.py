@@ -1,4 +1,7 @@
 """分类：KVM 安装 / KVM Install。"""
+import shlex
+
+from ..config import USER
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
@@ -17,8 +20,9 @@ class KvmSteps:
             return ok, Shell.brief(out)
 
         def add_group():
-            rc, out = Shell.capture_all('sudo -n usermod -a -G libvirt "$(whoami)"')
-            return rc == 0, Shell.brief(out)
+            ok, out = Shell.sudo(
+                f"usermod -a -G libvirt {shlex.quote(USER)}")
+            return ok, Shell.brief(out)
 
         ok = TaskView.run("KVM 安装 · 虚拟化 / Virtualization", [
             ("安装 qemu-full / virt-manager / swtpm / dnsmasq",
