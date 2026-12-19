@@ -41,108 +41,6 @@ cd ArchInit
 python3 archinit.py
 ```
 
-#### 🛠️ 手动修补命令 / Manual Patch Commands
-
-> 原「修补工具 / Patch Tools」分类已移除，以下操作改为按需手动执行。
-> The former "Patch Tools" category is gone; run these commands by hand when needed.
-
-**UU 加速器（SteamDeck）/ UU Accelerator**
-
-> 先在手机上安装 UU 加速器主机版，在 SteamDeck 上执行以下命令，再按手机 App 里的 SteamDeck 指引完成配置。
-> Install the UU Accelerator console version on your phone first, run these on the SteamDeck, then follow the in-app SteamDeck guide.
-
-```bash
-sudo mkdir -p /home/deck && sudo chown "$USER" /home/deck
-curl -s uudeck.com | sudo bash
-```
-
-**XDG 用户目录转英文 / Migrate XDG dirs to English**
-
-```bash
-sudo pacman -S --needed xdg-user-dirs
-cp -a ~/.config/user-dirs.dirs ~/.config/user-dirs.dirs.bak.$(date +%s) 2>/dev/null || true
-mkdir -p ~/{Desktop,Downloads,Templates,Public,Documents,Music,Pictures,Videos,Projects}
-cat > ~/.config/user-dirs.dirs <<'EOF'
-XDG_DESKTOP_DIR="$HOME/Desktop"
-XDG_DOWNLOAD_DIR="$HOME/Downloads"
-XDG_TEMPLATES_DIR="$HOME/Templates"
-XDG_PUBLICSHARE_DIR="$HOME/Public"
-XDG_DOCUMENTS_DIR="$HOME/Documents"
-XDG_MUSIC_DIR="$HOME/Music"
-XDG_PICTURES_DIR="$HOME/Pictures"
-XDG_VIDEOS_DIR="$HOME/Videos"
-XDG_PROJECTS_DIR="$HOME/Projects"
-EOF
-xdg-user-dirs-update
-```
-
-> 如果之前是中文目录（桌面、下载等），先把里面的文件移到对应的英文目录再执行。
-> If the old directories had Chinese names, move their contents into the matching English directories first.
-
-**Fcitx5 输入法环境变量 / Fcitx5 IM env vars**
-
-```bash
-mkdir -p ~/.config/environment.d
-[ -f ~/.config/environment.d/fcitx.conf ] && cp -a ~/.config/environment.d/fcitx.conf{,.bak.$(date +%s)}
-cat > ~/.config/environment.d/fcitx.conf <<'EOF'
-# Fcitx5 input method environment variables
-XMODIFIERS=@im=fcitx5
-#GTK_IM_MODULE=fcitx5
-QT_IM_MODULE=fcitx5
-SDL_IM_MODULE=fcitx5
-EOF
-```
-
-> 重新登录后生效 / Re-login to apply.
-
-**卸除 LightDM / Remove LightDM**
-
-> 先确认已有其它登录管理器（如已启用 `ly@tty1`），否则删掉后没有登录器。
-> Make sure another greeter (e.g. `ly@tty1`) is enabled first.
-
-```bash
-sudo systemctl disable lightdm 2>/dev/null || true
-pkgs=$(pacman -Qq lightdm lightdm-gtk-greeter lightdm-webkit2-greeter 2>/dev/null)
-[ -n "$pkgs" ] && sudo pacman -Rns --noconfirm $pkgs
-sudo rm -rf /usr/share/lightdm-webkit /usr/local/share/lightdm-webkit /etc/lightdm
-```
-
-**只保留 ly / Keep ly only**
-
-> 先确认 `ly@tty1` 已启用（`systemctl is-enabled ly@tty1`），否则不要执行。
-> Make sure `ly@tty1` is enabled first.
-
-```bash
-for u in lightdm greetd sddm gdm; do sudo systemctl disable "$u" 2>/dev/null || true; done
-sudo rm -f /etc/systemd/system/display-manager.service
-sudo systemctl daemon-reload
-pkgs=$(pacman -Qq lightdm lightdm-gtk-greeter lightdm-webkit2-greeter greetd greetd-regreet cage sddm gdm 2>/dev/null)
-[ -n "$pkgs" ] && sudo pacman -Rns --noconfirm $pkgs
-sudo rm -rf /etc/lightdm /etc/greetd /var/log/lightdm /var/log/greetd
-id -u greeter >/dev/null 2>&1 && sudo userdel greeter
-sudo rm -f /var/spool/mail/greeter
-```
-
-> ⚠️ `greeter` 账号的 home 是 `/`，只能 `userdel greeter`，不能加 `-r`。
-> ⚠️ The `greeter` account's home is `/`, so use plain `userdel greeter`, never `userdel -r`.
-
-**登录失败锁定 / faillock limits**
-
-```bash
-sudo faillock --reset --user "$(id -un)"
-sudo cp -an /etc/security/faillock.conf /etc/security/faillock.conf.archinit.bak
-sudo tee /etc/security/faillock.conf >/dev/null <<'EOF'
-# Managed by ArchInit — 放宽登录失败锁定 / relaxed login failure lockout
-# 原默认：deny = 3, unlock_time = 600
-deny = 5
-unlock_time = 120
-fail_interval = 900
-EOF
-```
-
-> 想恢复默认就把备份拷回去：`sudo cp /etc/security/faillock.conf.archinit.bak /etc/security/faillock.conf`。
-> Restore the backup to revert.
-
 > ⚠️ **注意 / Note**：
 >
 > - **`archinit.py`**：统一交互式安装器（Python 3 + 标准库 `curses`，**零第三方依赖**）。启动后先进**主题风格的启动页**（`ArchInit_KamiDream` 品牌 + `═` 分隔线）：sudo 已缓存则短暂展示后进主菜单，需要密码则**直接在启动页里输**（掩码显示，不切屏）；进去后用 ↑/↓ 选择分类，Enter 进入；分类内再用 ↑/↓ 选择步骤，Enter 执行，q/Esc 返回上一级。执行步骤时会自动退出全屏界面，回到普通终端，`pacman`/`chsh`/`kitten`/`sudo` 等交互均正常。
@@ -473,6 +371,108 @@ EOF
 1. **重新登录或重启系统**，使组权限（libvirt）和 shell 更改生效 / **Re-login or reboot** for group changes (libvirt) and shell changes to take effect.
 2. 运行 `fastfetch` 查看系统信息，确认环境正常 / Run `fastfetch` to verify the environment.
 3. 若配置了 fcitx5，在桌面环境中添加输入法并启用 Rime / If fcitx5 was configured, add the input method and enable Rime.
+
+### Q：原先的修补工具去哪里了？/ Where did the old Patch Tools category go?
+
+「修补工具 / Patch Tools」分类已从脚本中移除，以下操作改为按需手动执行。
+The "Patch Tools" category has been removed from the script; run these commands by hand when needed.
+
+**UU 加速器（SteamDeck）/ UU Accelerator**
+
+> 先在手机上安装 UU 加速器主机版，在 SteamDeck 上执行以下命令，再按手机 App 里的 SteamDeck 指引完成配置。
+> Install the UU Accelerator console version on your phone first, run these on the SteamDeck, then follow the in-app SteamDeck guide.
+
+```bash
+sudo mkdir -p /home/deck && sudo chown "$USER" /home/deck
+curl -s uudeck.com | sudo bash
+```
+
+**XDG 用户目录转英文 / Migrate XDG dirs to English**
+
+```bash
+sudo pacman -S --needed xdg-user-dirs
+cp -a ~/.config/user-dirs.dirs ~/.config/user-dirs.dirs.bak.$(date +%s) 2>/dev/null || true
+mkdir -p ~/{Desktop,Downloads,Templates,Public,Documents,Music,Pictures,Videos,Projects}
+cat > ~/.config/user-dirs.dirs <<'EOF'
+XDG_DESKTOP_DIR="$HOME/Desktop"
+XDG_DOWNLOAD_DIR="$HOME/Downloads"
+XDG_TEMPLATES_DIR="$HOME/Templates"
+XDG_PUBLICSHARE_DIR="$HOME/Public"
+XDG_DOCUMENTS_DIR="$HOME/Documents"
+XDG_MUSIC_DIR="$HOME/Music"
+XDG_PICTURES_DIR="$HOME/Pictures"
+XDG_VIDEOS_DIR="$HOME/Videos"
+XDG_PROJECTS_DIR="$HOME/Projects"
+EOF
+xdg-user-dirs-update
+```
+
+> 如果之前是中文目录（桌面、下载等），先把里面的文件移到对应的英文目录再执行。
+> If the old directories had Chinese names, move their contents into the matching English directories first.
+
+**Fcitx5 输入法环境变量 / Fcitx5 IM env vars**
+
+```bash
+mkdir -p ~/.config/environment.d
+[ -f ~/.config/environment.d/fcitx.conf ] && cp -a ~/.config/environment.d/fcitx.conf{,.bak.$(date +%s)}
+cat > ~/.config/environment.d/fcitx.conf <<'EOF'
+# Fcitx5 input method environment variables
+XMODIFIERS=@im=fcitx5
+#GTK_IM_MODULE=fcitx5
+QT_IM_MODULE=fcitx5
+SDL_IM_MODULE=fcitx5
+EOF
+```
+
+> 重新登录后生效 / Re-login to apply.
+
+**卸除 LightDM / Remove LightDM**
+
+> 先确认已有其它登录管理器（如已启用 `ly@tty1`），否则删掉后没有登录器。
+> Make sure another greeter (e.g. `ly@tty1`) is enabled first.
+
+```bash
+sudo systemctl disable lightdm 2>/dev/null || true
+pkgs=$(pacman -Qq lightdm lightdm-gtk-greeter lightdm-webkit2-greeter 2>/dev/null)
+[ -n "$pkgs" ] && sudo pacman -Rns --noconfirm $pkgs
+sudo rm -rf /usr/share/lightdm-webkit /usr/local/share/lightdm-webkit /etc/lightdm
+```
+
+**只保留 ly / Keep ly only**
+
+> 先确认 `ly@tty1` 已启用（`systemctl is-enabled ly@tty1`），否则不要执行。
+> Make sure `ly@tty1` is enabled first.
+
+```bash
+for u in lightdm greetd sddm gdm; do sudo systemctl disable "$u" 2>/dev/null || true; done
+sudo rm -f /etc/systemd/system/display-manager.service
+sudo systemctl daemon-reload
+pkgs=$(pacman -Qq lightdm lightdm-gtk-greeter lightdm-webkit2-greeter greetd greetd-regreet cage sddm gdm 2>/dev/null)
+[ -n "$pkgs" ] && sudo pacman -Rns --noconfirm $pkgs
+sudo rm -rf /etc/lightdm /etc/greetd /var/log/lightdm /var/log/greetd
+id -u greeter >/dev/null 2>&1 && sudo userdel greeter
+sudo rm -f /var/spool/mail/greeter
+```
+
+> ⚠️ `greeter` 账号的 home 是 `/`，只能 `userdel greeter`，不能加 `-r`。
+> ⚠️ The `greeter` account's home is `/`, so use plain `userdel greeter`, never `userdel -r`.
+
+**登录失败锁定 / faillock limits**
+
+```bash
+sudo faillock --reset --user "$(id -un)"
+sudo cp -an /etc/security/faillock.conf /etc/security/faillock.conf.archinit.bak
+sudo tee /etc/security/faillock.conf >/dev/null <<'EOF'
+# Managed by ArchInit — 放宽登录失败锁定 / relaxed login failure lockout
+# 原默认：deny = 3, unlock_time = 600
+deny = 5
+unlock_time = 120
+fail_interval = 900
+EOF
+```
+
+> 想恢复默认就把备份拷回去：`sudo cp /etc/security/faillock.conf.archinit.bak /etc/security/faillock.conf`。
+> Restore the backup to revert.
 
 ### Q：Kitty 字体不对 / 想换字体？/ Kitty font looks wrong or you want another one?
 
