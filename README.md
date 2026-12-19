@@ -41,6 +41,20 @@ cd ArchInit
 python3 archinit.py
 ```
 
+### 配置 pcmanfm-qt / Configure pcmanfm-qt
+
+> 「系统拓展组件」会装好 `pcmanfm-qt` + `kitty` + `xarchiver` + `7zip`，但还需要在 `pcmanfm-qt` 里手动改三个默认项，否则双击压缩包、开终端都不好使。
+> The System Extensions step installs `pcmanfm-qt` + `kitty` + `xarchiver` + `7zip`, but three defaults still need to be set by hand in `pcmanfm-qt` so that double-clicking archives and opening a terminal work.
+
+1. 打开 `pcmanfm-qt` → 菜单 **编辑 / Edit** → **偏好设置 / Preferences** → **高级 / Advanced**
+2. 按下图改成这三项：
+   - **终端 → 命令 / Terminal → Command**：`kitty`
+   - **切换用户命令 / Switch user command**：`lxqt-sudo %s`（默认值不用动）
+   - **默认压缩程序 / Default archiver**：`xarchiver`（搭配已装的 `7zip`，双击 `.zip` / `.7z` / `.tar.*` 才会弹归档窗口）
+3. 点 **确定 / OK** 保存，重开 `pcmanfm-qt` 生效。
+
+![pcmanfm-qt 高级设置 / Advanced preferences](old/screenshot.png)
+
 > ⚠️ **注意 / Note**：
 >
 > - **`archinit.py`**：统一交互式安装器（Python 3 + 标准库 `curses`，**零第三方依赖**）。启动后先进**主题风格的启动页**（`ArchInit_KamiDream` 品牌 + `═` 分隔线）：sudo 已缓存则短暂展示后进主菜单，需要密码则**直接在启动页里输**（掩码显示，不切屏）；进去后用 ↑/↓ 选择分类，Enter 进入；分类内再用 ↑/↓ 选择步骤，Enter 执行，q/Esc 返回上一级。执行步骤时会自动退出全屏界面，回到普通终端，`pacman`/`chsh`/`kitten`/`sudo` 等交互均正常。
