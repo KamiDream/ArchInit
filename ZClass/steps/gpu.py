@@ -85,10 +85,14 @@ class GpuSteps:
         task_label = "安装 nvidia-open-dkms / utils / settings"
 
         def install_driver():
+            # 注意不能用 pacman -Q <name> 判断冲突包：它会把 provides 也当成已安装
+            # （例如 nvidia-open-dkms 提供 nvidia-open / nvidia-dkms，重装时会去删
+            # 不存在的目标而报“未找到目标”）。这里精确比对本地包名。
+            installed = set(Shell.capture("pacman -Qq 2>/dev/null").split())
             conflicts = ("nvidia-dkms", "nvidia", "nvidia-open",
                          "nvidia-580xx-dkms", "nvidia-580xx-utils",
                          "nvidia-580xx-settings")
-            to_remove = [p for p in conflicts if Shell.installed(p)]
+            to_remove = [p for p in conflicts if p in installed]
             if to_remove:
                 ok, out = Shell.pacman(" ".join(to_remove), "-Rns --noconfirm")
                 if not ok:
