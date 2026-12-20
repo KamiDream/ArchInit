@@ -2,13 +2,36 @@
 import os
 import shlex
 
-from ..config import ROOT_DIR
+from ..config import ROOT_DIR, USER
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
 
 
 class PatchSteps:
+    # ── UU 加速器 ──
+    @classmethod
+    def uu(cls):
+        def make_dir():
+            ok, out = Shell.sudo("mkdir -p /home/deck")
+            if not ok:
+                return False, Shell.brief(out)
+            return Shell.sudo(f"chown {shlex.quote(USER)} /home/deck")
+
+        def install():
+            # 官方脚本可能要求交互，放到独立 pty 里跑（保证有控制终端）
+            with TaskView.terminal():
+                ok = Shell.run_in_tty("curl -s uudeck.com | sudo bash")
+            return ok, "" if ok else "安装脚本未成功完成 / installer did not finish"
+
+        ok = TaskView.run("辅助工具 · UU 加速器 / UU Accelerator", [
+            ("创建 /home/deck 并授权 / create & chown", make_dir),
+            ("下载并运行官方安装脚本 / run installer", install),
+        ])
+        Status.set("✅ UU 加速器已安装 / installed" if ok
+                   else "❌ UU 加速器安装未完成 / install not finished")
+        return ok
+
     # ── 更新 ArchInit ──
     @classmethod
     def update_archinit(cls):

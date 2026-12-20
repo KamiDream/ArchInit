@@ -58,14 +58,14 @@ python3 archinit.py
 > 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（Dux Shell 注册脚本）会临时把终端交还给它，结束后自动回到面板；Dux Shell 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the Dux Shell installer) hand the terminal back temporarily; the Dux Shell installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
 >
-> 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」已改为 FAQ 中的手动命令）：
+> 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
 > - **🖥️ 桌面安装 / Desktop Install**：注册 Dux Shell 服务
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
-> - **🔀 应用后端切换 / App Backend Toggle**：选择应用（列表或直接输入命令）并选平台启动
+> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、安装 UU 加速器
 > - **💻 编程初始化 / Coding Setup**：初始化 Git（用户名、邮箱、SSH 密钥）、串口权限（uucp 组）、STM32CubeMX 窗口修复（AWT）、ST-LINK 探针权限（udev）、PlatformIO udev 规则（含 Pico）
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
@@ -76,12 +76,12 @@ python3 archinit.py
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
-> - **App Backend Toggle**: Pick an app (from the list or by typing a command) and launch it on a chosen backend
+> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, install UU Accelerator
 > - **Coding Setup**: Initialize Git (user name, email, SSH key), serial port access (uucp group), STM32CubeMX AWT fix, ST-LINK probe access (udev), PlatformIO udev rules (incl. Pico)
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
-> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「应用后端切换」「编程初始化」「更新 ArchInit」。
-> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional App Backend Toggle / Coding Setup / Update ArchInit.
+> 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「辅助工具」「编程初始化」「更新 ArchInit」。
+> Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Auxiliary Tools / Coding Setup / Update ArchInit.
 
 ---
 
@@ -314,10 +314,10 @@ python3 archinit.py
 
 ---
 
-### 🔀 应用后端切换 / App Backend Toggle
+### 🔀 辅助工具 / Auxiliary Tools
 
-> 对应 `archinit.py` 主菜单「应用后端切换 / App Backend Toggle」分类；实现见 [`ZClass/steps/backend.py`](ZClass/steps/backend.py)。
-> Maps to the "App Backend Toggle" category in `archinit.py`; implementation in [`ZClass/steps/backend.py`](ZClass/steps/backend.py).
+> 对应 `archinit.py` 主菜单「辅助工具 / Auxiliary Tools」分类；实现见 [`ZClass/steps/backend.py`](ZClass/steps/backend.py)、[`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
+> Maps to the "Auxiliary Tools" category in `archinit.py`; implementation in [`ZClass/steps/backend.py`](ZClass/steps/backend.py) and [`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
 
 #### Step 1: 选择应用启动 / Pick App & Launch
 
@@ -338,6 +338,16 @@ python3 archinit.py
 
 > 实现提示：选择器在 [`ZClass/picker.py`](ZClass/picker.py) 中实现，方向键转义序列（`\E[A` / `\EOA` 等）由自身解析，不依赖 terminfo，因此在 kitty、foot、xterm 等不同终端下行为一致；它**复用主界面窗口**（不嵌套 `initscr`/`endwin`），退出后方向键不会失效。`.desktop` 的 `Exec` 行会去掉 field code、剥掉 `env VAR=VAL` 前缀、非绝对路径用 `which` 解析，启动时传入完整 argv。
 > Implementation note: the picker lives in [`ZClass/picker.py`](ZClass/picker.py) and decodes arrow-key escape sequences (`\E[A` / `\EOA`, etc.) itself instead of relying on terminfo, so it behaves the same in kitty, foot, xterm, etc. It **reuses the main window** (no nested `initscr`/`endwin`), so arrow keys keep working after it closes. `Exec` lines are sanitized (field codes removed, `env VAR=VAL` prefix stripped, non-absolute program resolved via `which`) and the full argv is launched.
+
+#### Step 2: UU 加速器安装 / UU Accelerator Install
+
+> 先在手机上安装 UU 加速器主机版，在 SteamDeck 上运行本步骤，再按手机 App 里的 SteamDeck 指引完成配置。
+> Install the UU Accelerator console version on your phone first, run this step on the SteamDeck, then follow the in-app SteamDeck guide.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 📁 创建 /home/deck 并授权 / Create & chown | 创建 `/home/deck` 并设置当前用户为所有者 / Create `/home/deck` and chown it to the current user |
+| 📥 下载并执行官方脚本 / Run installer | 在独立 pty 中运行 `curl -s uudeck.com \| sudo bash`（会临时把终端交还给它）/ Runs the official installer in a dedicated pty (temporarily hands the terminal back) |
 
 ---
 
@@ -479,18 +489,8 @@ update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 ### Q：原先的修补工具去哪里了？/ Where did the old Patch Tools category go?
 
-「修补工具 / Patch Tools」分类已从脚本中移除，以下操作改为按需手动执行。
-The "Patch Tools" category has been removed from the script; run these commands by hand when needed.
-
-**UU 加速器（SteamDeck）/ UU Accelerator**
-
-> 先在手机上安装 UU 加速器主机版，在 SteamDeck 上执行以下命令，再按手机 App 里的 SteamDeck 指引完成配置。
-> Install the UU Accelerator console version on your phone first, run these on the SteamDeck, then follow the in-app SteamDeck guide.
-
-```bash
-sudo mkdir -p /home/deck && sudo chown "$USER" /home/deck
-curl -s uudeck.com | sudo bash
-```
+「修补工具 / Patch Tools」分类已从脚本中移除，其中 UU 加速器已回到「辅助工具 / Auxiliary Tools」的 Step 2，其余操作改为按需手动执行。
+The "Patch Tools" category has been removed from the script; UU Accelerator is back as Step 2 of "Auxiliary Tools", and the rest are manual commands below.
 
 **XDG 用户目录转英文 / Migrate XDG dirs to English**
 

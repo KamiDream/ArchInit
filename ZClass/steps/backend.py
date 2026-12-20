@@ -1,4 +1,4 @@
-"""分类：应用后端切换 / App Backend Toggle。"""
+"""分类：辅助工具 / Auxiliary Tools（选择应用启动）。"""
 import os
 import shlex
 import shutil

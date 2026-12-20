@@ -51,8 +51,9 @@ class Catalog:
                 Step("配置并启用 / Configure & enable", LoginManagerSteps.enable),
                 Step("登录信息行 / Info Line Text", LoginManagerSteps.info_text),
             ]),
-            Category("应用后端切换 / App Backend Toggle", [
+            Category("辅助工具 / Auxiliary Tools", [
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),
+                Step("UU 加速器安装 / UU Accelerator Install", PatchSteps.uu),
             ]),
             Category("编程初始化 / Coding Setup", [
                 Step("初始化 Git / Initialize Git", CodingSteps.git_init),
