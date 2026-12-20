@@ -115,10 +115,17 @@ class GpuSteps:
             return (ok1 and ok2), Shell.brief(out1 + out2)
 
         def drop_kms():
-            hooks = Shell.capture("grep '^HOOKS=' /etc/mkinitcpio.conf")
-            if not hooks or "kms" not in hooks:
-                return True
-            return Shell.sudo("sed -i '/^HOOKS=/ s/ *kms *//' /etc/mkinitcpio.conf")
+            # 只移除 HOOKS 里的 kms token：旧实现 s/ *kms *// 会把两侧空格一起吃成
+            # modconfkeyboard 这种粘连钩子，这里顺便修复旧 bug 留下的残迹。
+            cmd = (
+                "sed -i -E '/^HOOKS=/ {"
+                " s/modconfkeyboard/modconf keyboard/g;"
+                " s/ kms / /g;"
+                " s/\\(kms /\\(/g;"
+                " s/ kms\\)/)/g;"
+                " s/\\(kms\\)/()/g"
+                " }' /etc/mkinitcpio.conf")
+            return Shell.sudo(cmd)
 
         ok = TaskView.run("显卡驱动 · NVIDIA / NVIDIA Graphics Driver", [
             ("检测已安装内核 / detect kernels", detect),
