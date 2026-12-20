@@ -191,7 +191,7 @@ python3 archinit.py
 | 操作 / Action                            | 说明 / Description                                                                                                                                                                                                                                                                                        |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 🖥️ 检测显卡并选择驱动 / Detect GPU & choose driver | 通过 `lspci` 检测 NVIDIA 显卡：**Turing（GTX 1650 / RTX 20 系）及更新**弹出确认列表（安装 `nvidia-open-dkms` 或跳过）；**Pascal 及更早或未检测到显卡**只显示提示并返回，不会安装任何驱动 / Detects the NVIDIA GPU via `lspci`: **Turing (GTX 1650 / RTX 20 series)+** shows a confirmation list (install `nvidia-open-dkms` or skip); **Pascal and older, or no GPU detected**, shows a notice and returns without installing anything |
-| 📦 安装内核头文件 / Install kernel headers  | **自动检测**已安装的内核（`linux` / `linux-zen`），按需安装对应的 headers；若未检测到任何内核则跳过并返回菜单 / **Auto-detect** installed kernels (`linux` / `linux-zen`), install matching headers only; skip with menu return if no kernel found |
+| 📦 安装内核头文件 / Install kernel headers  | **自动检测**已安装的内核（`linux` / `linux-lts` / `linux-zen` / `linux-hardened` / `linux-rt` / `linux-rt-lts`），按需安装对应的 headers；若未检测到任何内核则跳过并返回菜单 / **Auto-detect** installed kernels (`linux` / `linux-lts` / `linux-zen` / `linux-hardened` / `linux-rt` / `linux-rt-lts`), install matching headers only; skip with menu return if no kernel found |
 | 🎮 安装 NVIDIA 驱动 / Install NVIDIA driver | 仅安装官方源 `nvidia-open-dkms` + `nvidia-utils` + `nvidia-settings`；会先移除冲突的旧驱动/legacy 包 / Installs only `nvidia-open-dkms` + `nvidia-utils` + `nvidia-settings` from the official repo; removes conflicting old/legacy driver packages first |
 | ⚙️ 配置 initramfs / Configure initramfs     | 在 `/etc/mkinitcpio.conf` 中添加 nvidia 模块，**自动移除 HOOKS 中的 kms**（避免冲突），重新生成 initramfs / Add nvidia modules to `/etc/mkinitcpio.conf`, **auto-remove kms from HOOKS** (avoids conflict), regenerate initramfs          |
 
@@ -589,23 +589,19 @@ This tool installs `ttf-jetbrains-mono-nerd` and writes `font_family JetBrainsMo
 检查 `/etc/mkinitcpio.conf` 中的 `MODULES` 配置是否正确，重新运行 `sudo mkinitcpio -P` 并重启。
 Check the `MODULES` line in `/etc/mkinitcpio.conf`, then run `sudo mkinitcpio -P` and reboot.
 
-### Q：编译 NVIDIA 驱动时出现 LTS 内核报错？/ LTS kernel error when compiling NVIDIA driver?
+### Q：编译 NVIDIA 驱动 / mkinitcpio 时出现内核头文件报错？/ Kernel header error when compiling NVIDIA driver or running mkinitcpio?
 
-脚本默认只检测 `linux` 和 `linux-zen` 内核并安装对应 headers，不会自动安装 `linux-lts-headers` 或 `linux-hardened-headers`。如果系统中安装了 LTS 内核，`mkinitcpio -P` 会为**所有**已安装的内核生成 initramfs，缺少 LTS 头文件会导致编译报错。
+脚本会自动检测常见内核（`linux` / `linux-lts` / `linux-zen` / `linux-hardened` / `linux-rt` / `linux-rt-lts`）并安装对应 headers。如果安装了自定义/AUR 内核或仍缺少 headers，`mkinitcpio -P` 会为**所有**已安装的内核生成 initramfs，缺少头文件会导致编译报错。
 
-- **不影响正常使用**：报错仅针对 LTS 内核，而你日常使用的并非 LTS 内核。
-- **LTS 内核定位**：仅作为紧急情况下的备用内核，正常情况下不会使用。
-- **如果不想看到报错**，按以下步骤操作：
-  1. 安装 LTS 头文件：`sudo pacman -S linux-lts-headers`
+The script auto-detects common kernels (`linux` / `linux-lts` / `linux-zen` / `linux-hardened` / `linux-rt` / `linux-rt-lts`) and installs matching headers. If you use a custom/AUR kernel or headers are still missing, `mkinitcpio -P` builds initramfs for **all** installed kernels and missing headers cause compilation errors.
+
+- **解决办法 / Fix**：
+  1. 手动安装缺失的内核头文件（例如 `sudo pacman -S linux-lts-headers` 或 `linux-zen-headers`）
   2. 重新运行 [`archinit.py`](archinit.py) 的「显卡驱动安装 / GPU Drivers」分类 **Step 1**（NVIDIA 显卡驱动）
   3. 重启系统
 
-This error occurs because the script only auto-detects `linux` and `linux-zen` kernels — it does not install `linux-lts-headers` or `linux-hardened-headers`. If you have the LTS kernel installed, `mkinitcpio -P` builds initramfs for **all** installed kernels, and missing LTS headers cause compilation warnings/errors.
-
-- **No impact on normal use**: The error only affects the LTS kernel, which is not your daily driver.
-- **LTS kernel role**: Emergency backup only — not used under normal circumstances.
-- **To suppress the error**:
-  1. Install LTS headers: `sudo pacman -S linux-lts-headers`
+- **Fix**:
+  1. Install the missing kernel headers manually (e.g. `sudo pacman -S linux-lts-headers` or `linux-zen-headers`)
   2. Re-run **Step 1** of the "GPU Drivers" category in [`archinit.py`](archinit.py) (NVIDIA driver step)
   3. Reboot
 

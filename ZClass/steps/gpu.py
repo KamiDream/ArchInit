@@ -15,6 +15,14 @@ _NVIDIA_580_RE = re.compile(
     r"\b(?:GM|GP|GV)\d{3}\b"
     r"|\b(?:GTX\s*(?:9|10)\d0|TITAN\s*V|MX\s*(?:150|230|250|330|350))\b",
     re.IGNORECASE)
+_KERNEL_HEADERS = {
+    "linux": "linux-headers",
+    "linux-lts": "linux-lts-headers",
+    "linux-zen": "linux-zen-headers",
+    "linux-hardened": "linux-hardened-headers",
+    "linux-rt": "linux-rt-headers",
+    "linux-rt-lts": "linux-rt-lts-headers",
+}
 
 
 class GpuSteps:
@@ -44,12 +52,11 @@ class GpuSteps:
                     bool(_NVIDIA_580_RE.search(text)))
 
         def detect():
-            if Shell.installed("linux"):
-                headers.append("linux-headers")
-            if Shell.installed("linux-zen"):
-                headers.append("linux-zen-headers")
+            installed = set(Shell.capture("pacman -Qq 2>/dev/null").split())
+            headers.extend(h for pkg, h in _KERNEL_HEADERS.items() if pkg in installed)
             if not headers:
-                return False, "未检测到 linux/linux-zen 内核 / no supported kernel"
+                return False, ("未检测到受支持的内核（linux / linux-lts / linux-zen / "
+                               "linux-hardened 等）/ no supported kernel")
             return True
 
         def install_headers():
