@@ -347,7 +347,10 @@ python3 archinit.py
 | 操作 / Action | 说明 / Description |
 | --- | --- |
 | 📁 创建 /home/deck 并授权 / Create & chown | 创建 `/home/deck` 并设置当前用户为所有者 / Create `/home/deck` and chown it to the current user |
-| 📥 下载并执行官方脚本 / Run installer | 在独立 pty 中运行 `curl -s uudeck.com \| sudo bash`（会临时把终端交还给它）/ Runs the official installer in a dedicated pty (temporarily hands the terminal back) |
+| 📥 下载并执行官方脚本 / Run installer | 在独立 pty 中运行 `curl -s uudeck.com \| sudo bash`（会临时把终端交还给它）。最后一步是手机扫码，脚本退出码不能可靠反映安装结果，因此任务面板按已执行展示，状态行提示用户以扫码/脚本提示为准 / Runs the official installer in a dedicated pty (temporarily hands the terminal back). The last step is a QR scan, so exit status is not a reliable success signal; the step is shown as executed and the status line asks you to confirm via the QR flow |
+
+> ⚠️ 最后一步需要在手机端扫码，**安装是否成功以手机 App / 脚本提示为准**，脚本退出码非 0 不代表安装失败。
+> ⚠️ The final step requires scanning a QR code on your phone; **confirm success via the phone app / installer output** — a non-zero exit code does not necessarily mean failure.
 
 ---
 
