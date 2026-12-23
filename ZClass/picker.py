@@ -318,7 +318,7 @@ class Picker:
     _shared_stdscr = None  # 主界面调用 bind() 后，选择器复用它，不嵌套 initscr/endwin
 
     def __init__(self, stdscr, title, items, initial=0, query="", allow_free=False,
-                 subtitle="", notice="", show_filter=True):
+                 subtitle="", notice="", show_filter=True, multi=False, preselected=None):
         self.stdscr = stdscr
         self.title = title
         self.items = items  # [(主文本, 副文本), ...]
@@ -330,6 +330,8 @@ class Picker:
         self.subtitle = subtitle  # 标题下的一行说明
         self.notice = notice  # 黄色提示行（如“未找到该命令”）
         self.show_filter = show_filter  # False 时隐藏过滤行并忽略文字输入
+        self.multi = multi  # True 时空格勾选/取消，Enter 返回勾选下标列表
+        self.checked: set[int] = set(preselected or ())
 
     # ── 颜色 ──
     def _init_colors(self):
@@ -407,7 +409,10 @@ class Picker:
                     break
                 label, sub = self.items[matches[fi]]
                 attr = self._attr_sel() if fi == self.sel else 0
-                text = f" {label}"
+                prefix = ""
+                if self.multi:
+                    prefix = "[x] " if matches[fi] in self.checked else "[ ] "
+                text = f" {prefix}{label}"
                 if sub:
                     text += f"  ({sub})"
                 self._put(body_top + row, 0, text, attr, maxcells=w - 1,
@@ -426,7 +431,11 @@ class Picker:
             self._put(footer_y - 1, max(0, w - 2), "↓")
 
         self._put(footer_y, 0, "═" * (w - 1))
-        if self.allow_free:
+        if self.multi:
+            hint = "↑/↓ 选择  •  空格勾选/取消  •  Enter 确认  •  Esc 取消"
+            if self.show_filter:
+                hint = "↑/↓ 选择  •  输入过滤  •  空格勾选/取消  •  Enter 确认  •  Esc 取消"
+        elif self.allow_free:
             hint = "↑/↓ 选择  •  输入过滤  •  Tab 当命令用  •  Enter 确定  •  Esc 取消"
         elif self.show_filter:
             hint = "↑/↓ 选择  •  输入过滤  •  Enter 确定  •  Esc 取消"
@@ -532,6 +541,8 @@ class Picker:
                 action = "enter"
             elif ch in ("\x7f", "\x08"):
                 action = "back"
+            elif ch == " " and self.multi:
+                action = "toggle"
             elif ch.isprintable():
                 if self.show_filter:
                     self.query += ch
@@ -556,12 +567,24 @@ class Picker:
                 if self.show_filter:
                     self.query = self.query[:-1]
                     self.notice = ""
+            elif action == "toggle":
+                if self.multi and n:
+                    item = matches[self.sel]
+                    if item in self.checked:
+                        self.checked.discard(item)
+                    else:
+                        self.checked.add(item)
+                    self.notice = ""
             elif action == "resize":
                 self.offset = 0
             elif action == "enter":
-                if n:
+                if self.multi:
+                    if self.checked:
+                        return sorted(self.checked)
+                    self.notice = "请至少勾选一项（Esc 取消）/ check at least one item (Esc to cancel)"
+                elif n:
                     return matches[self.sel]
-                if self.allow_free and self.query.strip():
+                elif self.allow_free and self.query.strip():
                     return FreeText(self.query)
             elif action == "free":
                 if self.allow_free and self.query.strip():
@@ -577,21 +600,24 @@ class Picker:
 
     @classmethod
     def choose(cls, title, items, initial=0, query="", allow_free=False,
-               subtitle="", notice="", show_filter=True):
+               subtitle="", notice="", show_filter=True, multi=False, preselected=None):
         """弹出列表让用户上下选择；返回选中项下标、FreeText（输入内容当命令）或 None（取消）。
 
         initial:    初次高亮的条目下标（用于「返回时记住上次选择」）
         query:      初始过滤词（同样用于记忆）
         allow_free: 允许按 Tab（或无匹配时 Enter）把输入内容当作列表外的命令
         subtitle:   标题下方的说明行（显示在列表界面里，不直接打印到终端）
-        notice:     黄色提示行（如“未找到该命令”）；用户修改输入后自动清除
+        notice:     黄色提示行（如“未找到命令”）；用户修改输入后自动清除
+        multi:      True 时显示复选框，空格切换勾选，Enter 返回已勾选下标列表
+        preselected: multi=True 时初始勾选的下标集合
         调用后可从 Picker.last_query 取到本次的过滤词。
         """
         if cls._shared_stdscr is not None:
             return cls._choose_shared(cls._shared_stdscr, title, items, initial, query,
-                                      allow_free, subtitle, notice, show_filter)
+                                      allow_free, subtitle, notice, show_filter, multi,
+                                      preselected)
         return cls._choose_standalone(title, items, initial, query, allow_free,
-                                      subtitle, notice, show_filter)
+                                      subtitle, notice, show_filter, multi, preselected)
 
     @classmethod
     def message(cls, title, lines, button="返回 / Back"):
@@ -661,7 +687,7 @@ class Picker:
 
     @classmethod
     def _choose_shared(cls, stdscr, title, items, initial, query, allow_free, subtitle, notice,
-                       show_filter=True):
+                       show_filter=True, multi=False, preselected=None):
         """复用主界面窗口：步骤里已经 endwin 过，这里 reset 进来，结束再 endwin 回去。"""
         try:
             curses.reset_prog_mode()
@@ -669,7 +695,8 @@ class Picker:
             stdscr.refresh()
         except curses.error:
             pass
-        p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice, show_filter)
+        p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice,
+                   show_filter, multi, preselected)
         result = None
         try:
             result = p.run()
@@ -686,13 +713,13 @@ class Picker:
 
     @classmethod
     def _choose_standalone(cls, title, items, initial, query, allow_free, subtitle, notice,
-                           show_filter=True):
+                           show_filter=True, multi=False, preselected=None):
         """没有主界面时自己开一块屏幕（脚本/测试用）。"""
         holder = {}
 
         def main(stdscr):
             p = Picker(stdscr, title, items, initial, query, allow_free, subtitle, notice,
-                       show_filter)
+                       show_filter, multi, preselected)
             holder["p"] = p
             return p.run()
 

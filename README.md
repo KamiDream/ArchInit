@@ -366,7 +366,7 @@ python3 archinit.py
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 👁️ 启用隐藏 / Enable | 用 `pacman -Qdq` 获取依赖安装的包列表，扫描 `/usr/share/applications` 下可见的 `.desktop`；属于这些依赖包的条目会在 `~/.local/share/applications` 写入同名覆盖文件并加 `NoDisplay=true`（例如 `Qt V4L2 test` 对应的 `qv4l2.desktop`、`qvidcap.desktop`）。用户自己的覆盖文件和显式安装包的应用不动 / Lists dependency packages via `pacman -Qdq`, scans visible desktop entries under `/usr/share/applications`, and writes matching user-level overrides with `NoDisplay=true` (e.g. `qv4l2.desktop`, `qvidcap.desktop`); explicit-package apps and existing user overrides are left alone |
+| 👁️ 启用隐藏 / Enable | 用 `pacman -Qdq` 获取依赖安装的包列表，扫描 `/usr/share/applications` 下可见的 `.desktop`；`pacman -Qoq` 输出按行解析，只有所有属主都是依赖包时才列为候选（避免把显式安装包的文件误隐藏）。确认前先弹出多选清单（默认全选，空格勾选/取消），再在 `~/.local/share/applications` 写入同名覆盖文件并加 `NoDisplay=true`（例如 `Qt V4L2 test` 对应的 `qv4l2.desktop`、`qvidcap.desktop`）。用户自己的覆盖文件和显式安装包的应用不动 / Lists dependency packages via `pacman -Qdq`, scans visible desktop entries under `/usr/share/applications`, parses all `pacman -Qoq` owner lines (hides only when every owner is a dependency), then shows a multi-select checklist (all checked by default, Space toggles) before writing user-level overrides with `NoDisplay=true` |
 | ↩️ 停用 / Disable | 删除 ArchInit 创建的带标记覆盖文件，刷新桌面数据库，恢复原样 / Removes only ArchInit-marked override files, refreshes the desktop database and restores the previous state |
 | 📁 生效 / Apply | 启动器/桌面环境缓存可能延迟，重启启动器或重新登录后生效 / Restart the launcher or re-login if it caches entries |
 

@@ -218,16 +218,53 @@ def _desktop_field(path, key):
     return ""
 
 
+def _is_hidden_override(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.readline().strip() == LAUNCHER_MARKER
+    except OSError:
+        return False
+
+
 def _hidden_override_paths():
-    paths = []
-    for path in _desktop_files(USER_APP_DIR):
-        try:
-            with open(path, encoding="utf-8", errors="replace") as f:
-                if f.readline().strip() == LAUNCHER_MARKER:
-                    paths.append(path)
-        except OSError:
+    return [path for path in _desktop_files(USER_APP_DIR)
+            if _is_hidden_override(path)]
+
+
+def _launcher_candidates():
+    """列出可由本步骤隐藏的启动项：[(源文件, 用户覆盖目标, 所属包, 名称)]。"""
+    deps = {line.strip() for line in
+            Shell.capture("pacman -Qdq 2>/dev/null").splitlines() if line.strip()}
+    if not deps:
+        return [], "无法获取依赖包列表 / failed to query dependency packages"
+    out = []
+    seen = set()
+    for src in _desktop_files(SYSTEM_APP_DIR):
+        if (_desktop_field(src, "NoDisplay").lower() == "true"
+                or _desktop_field(src, "Hidden").lower() == "true"):
             continue
-    return paths
+        owners = {
+            line.strip()
+            for line in Shell.capture(
+                f"pacman -Qoq {shlex.quote(src)} 2>/dev/null").splitlines()
+            if line.strip()
+        }
+        # 多属主时 pacman 会输出多行；只有所有属主都是依赖包才算候选，
+        # 避免把显式安装包的文件一并隐藏
+        if not owners or not owners.issubset(deps):
+            continue
+        rel = os.path.relpath(src, SYSTEM_APP_DIR)
+        target = os.path.join(USER_APP_DIR, rel)
+        if target in seen:
+            continue
+        if os.path.exists(target) and not _is_hidden_override(target):
+            # 用户自己的覆盖文件或其它步骤写入的（如 Nautilus），保留
+            continue
+        seen.add(target)
+        name = (_desktop_field(src, "Name")
+                or os.path.splitext(os.path.basename(src))[0])
+        out.append((src, target, ", ".join(sorted(owners)), name))
+    return out, ""
 
 
 def _hidden_override_content(original):
@@ -545,7 +582,7 @@ class PatchSteps:
         state = (f"已隐藏 {len(hidden_now)} 项 / {len(hidden_now)} hidden" if hidden_now
                  else "未启用 / disabled")
         rows = [
-            ("启用隐藏 / Enable", "隐藏由依赖包提供的可见启动项，只保留用户显式安装的应用"),
+            ("启用隐藏 / Enable", "先列出候选清单勾选要隐藏的依赖包启动项"),
             ("停用（恢复原样）/ Disable", "删除 ArchInit 创建的隐藏覆盖文件"),
         ]
         idx = Picker.choose(
@@ -558,25 +595,30 @@ class PatchSteps:
 
         info = {"count": 0}
         if idx == 0:
+            candidates, err = _launcher_candidates()
+            if err:
+                Picker.message("隐藏依赖包启动项 / Hide Dependency Launcher Entries", [err])
+                return False
+            if not candidates:
+                Status.set("ℹ️ 没有可隐藏的依赖包启动项 / nothing to hide")
+                return True
+            crows = [
+                (name, f"{pkg} · {os.path.relpath(src, SYSTEM_APP_DIR)}")
+                for src, _target, pkg, name in candidates
+            ]
+            picked = Picker.choose(
+                "选择要隐藏的启动项 / Choose Launchers to Hide", crows,
+                initial=0, multi=True, preselected=set(range(len(crows))),
+                subtitle="空格勾选/取消 · Enter 确认 · Esc 取消（默认全选）/ "
+                         "Space toggles, Enter confirms, Esc cancels (all checked by default)")
+            if not isinstance(picked, list):
+                return CANCELLED
+            selected = [candidates[i] for i in picked if 0 <= i < len(candidates)]
+
             def enable_hide():
-                deps = set(Shell.capture("pacman -Qdq 2>/dev/null").splitlines())
-                if not deps:
-                    return False, "无法获取依赖包列表 / failed to query dependency packages"
                 _remove_hidden_overrides()
                 hidden = 0
-                for src in _desktop_files(SYSTEM_APP_DIR):
-                    if (_desktop_field(src, "NoDisplay").lower() == "true"
-                            or _desktop_field(src, "Hidden").lower() == "true"):
-                        continue
-                    pkg = Shell.capture(
-                        f"pacman -Qoq {shlex.quote(src)} 2>/dev/null").strip()
-                    if not pkg or pkg not in deps:
-                        continue
-                    target = os.path.join(
-                        USER_APP_DIR, os.path.relpath(src, SYSTEM_APP_DIR))
-                    if os.path.exists(target):
-                        # 用户自己的覆盖文件或其它步骤写入的（如 Nautilus），保留
-                        continue
+                for src, target, _pkg, _name in selected:
                     try:
                         with open(src, encoding="utf-8", errors="replace") as f:
                             original = f.read()
@@ -600,14 +642,14 @@ class PatchSteps:
                 return True
 
             ok = TaskView.run("辅助工具 · 隐藏依赖包启动项 / Hide Dependency Launchers", [
-                ("隐藏依赖包启动项 / hide dependency launcher entries", enable_hide),
+                ("隐藏所选项 / hide selected launchers", enable_hide),
                 ("刷新并校验 / refresh & verify", verify),
             ])
             if ok and info["count"]:
-                Status.set(f"✅ 已隐藏 {info['count']} 个依赖包启动项，重启启动器或重新登录后生效 / "
+                Status.set(f"✅ 已隐藏 {info['count']} 个启动项，重启启动器或重新登录后生效 / "
                            f"hidden {info['count']} entries")
             elif ok:
-                Status.set("✅ 没有需要隐藏的依赖包启动项 / nothing to hide")
+                Status.set("✅ 没有隐藏任何启动项 / nothing hidden")
             else:
                 Status.set("❌ 隐藏依赖包启动项失败 / failed")
             return ok
