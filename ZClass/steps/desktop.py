@@ -12,6 +12,7 @@ from ..style import Style
 from ..taskview import TaskView
 
 DMS_PACKAGE = "dux-shell"
+DMS_EXTRA_PACKAGES = "matugen"
 
 
 class DesktopSteps:
@@ -51,11 +52,13 @@ class DesktopSteps:
     def register_dms():
         print(f">>> Installing Dux Shell (DMS) via package manager: {DMS_PACKAGE}")
         if Shell.ok(f"pacman -Si {DMS_PACKAGE} >/dev/null 2>&1"):
-            print(f"    pacman -S --needed --noconfirm {DMS_PACKAGE}")
-            ok, out = Shell.pacman(DMS_PACKAGE)
+            pkgs = f"{DMS_PACKAGE} {DMS_EXTRA_PACKAGES}"
+            print(f"    pacman -S --needed --noconfirm {pkgs}")
+            ok, out = Shell.pacman(pkgs)
         elif Shell.which("yay"):
-            print("    dux-shell not found in repos; trying AUR dux-shell-git via yay...")
-            ok, out = Shell.quiet_user("yay -S --needed --noconfirm dux-shell-git")
+            pkgs = f"dux-shell-git {DMS_EXTRA_PACKAGES}"
+            print(f"    dux-shell not found in repos; trying AUR via yay: {pkgs}...")
+            ok, out = Shell.quiet_user(f"yay -S --needed --noconfirm {pkgs}")
         else:
             print(Style.yellow(
                 f"    ⚠️  仓库中未找到 {DMS_PACKAGE}，且未安装 yay / "
