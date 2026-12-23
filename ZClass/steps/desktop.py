@@ -79,8 +79,15 @@ class DesktopSteps:
             return True
         terminal = next(
             (t for t in ("kitty", "ghostty", "alacritty") if Shell.which(t)), "")
+        niri_conf = os.path.join(HOME, ".config/niri/config.kdl")
         setup_cmd = f"dms setup headless --compositor {compositor} --skip-existing"
-        if terminal:
+        if compositor == "niri" and os.path.isfile(niri_conf):
+            existing = Shell.read_file(niri_conf)
+            if '"dms/' not in existing and "'dms/" not in existing:
+                print("    现有 niri 配置未引入 DMS，将备份后重新部署 / "
+                      "existing niri config has no DMS includes; redeploying with backup")
+                setup_cmd = "dms setup headless --compositor niri --force"
+        if setup_cmd.endswith("--skip-existing") and terminal:
             setup_cmd += f" --terminal {terminal}"
         print(f">>> Running `{setup_cmd}` ...")
         setup_ok = Shell.run_in_tty(setup_cmd)
@@ -90,9 +97,19 @@ class DesktopSteps:
                 "setup did not finish — run `dms setup` manually later"))
             return False
         if compositor == "niri":
-            conf = Shell.read_file(os.path.join(HOME, ".config/niri/config.kdl"))
+            conf = Shell.read_file(niri_conf)
             wants = os.path.join(
                 HOME, ".config/systemd/user/niri.service.wants/dms.service")
+            if 'spawn-at-startup "dms"' not in conf and not os.path.lexists(wants):
+                print("    补充 niri 启动项：systemctl --user add-wants niri.service dms / "
+                      "adding niri autostart")
+                Shell.capture_all("systemctl --user add-wants niri.service dms 2>/dev/null")
+            if 'spawn-at-startup "dms"' not in conf and not os.path.lexists(wants):
+                print("    无法添加 systemd wants，回退到 spawn-at-startup / "
+                      "falling back to spawn-at-startup")
+                Shell.write_file(niri_conf,
+                                 '\nspawn-at-startup "dms" "run"\n', append=True)
+                conf = Shell.read_file(niri_conf)
             if 'spawn-at-startup "dms"' not in conf and not os.path.lexists(wants):
                 print(Style.yellow(
                     "    ⚠️  未找到 DMS 随 niri 启动的配置（systemd wants 或 spawn-at-startup）；"
