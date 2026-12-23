@@ -13,6 +13,7 @@ from ..taskview import TaskView
 
 DMS_PACKAGE = "dux-shell"
 DMS_EXTRA_PACKAGES = "matugen"
+MANDARA_AUR_PKG = "mandara-bin"
 
 
 class DesktopSteps:
@@ -120,4 +121,32 @@ class DesktopSteps:
                     "DMS autostart entry not found — check dms.service"))
                 return False
         print("    ✅ Dux Shell 已安装并完成 `dms setup headless` / installed and configured")
+        return True
+
+    @staticmethod
+    def install_mandara():
+        if not Shell.which("yay"):
+            print(Style.yellow(
+                "    ⚠️  需要先安装 yay（基础初始化 → AUR 助手）/ "
+                "yay is required — install it via Basic Initialization → AUR Helper first"))
+            return False
+        print(f">>> Installing Mandara Shell ({MANDARA_AUR_PKG}) via yay...")
+        ok, out = Shell.quiet_user(f"yay -S --needed --noconfirm {MANDARA_AUR_PKG}")
+        if out:
+            print(out)
+        if not ok:
+            print(Style.yellow("    ⚠️  Mandara Shell 安装失败 / installation failed"))
+            return False
+        if not Shell.which("mandara"):
+            print(Style.yellow("    ⚠️  未找到 mandara 命令，安装可能未完成 / mandara command not found"))
+            return False
+        print("    ✅ Mandara Shell 已安装 / installed")
+        print(">>> Running `mandara setup` (interactive setup)...")
+        setup_ok = Shell.run_in_tty("mandara setup")
+        if not setup_ok:
+            print(Style.yellow(
+                "    ⚠️  `mandara setup` 未完成；可稍后手动运行 `mandara setup` / "
+                "setup did not finish — run `mandara setup` manually later"))
+            return False
+        print("    ✅ Mandara Shell 已安装并完成 `mandara setup` / installed and configured")
         return True

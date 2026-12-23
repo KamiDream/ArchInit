@@ -28,6 +28,11 @@ class Catalog:
             Category("Shell 安装 / Shell Install", [
                 Step("安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay",
                      DesktopSteps.register_dms),
+                Step("安装 Mandara Shell（需要 yay）/ Install Mandara Shell (requires yay)",
+                     DesktopSteps.install_mandara),
+            ], warning=[
+                "⚠️ Dux Shell 与 Mandara Shell 二选一，不要同时安装",
+                "⚠️ Choose either Dux Shell or Mandara Shell — do not install both",
             ]),
             Category("KVM 安装 / KVM Install", [
                 Step("KVM 虚拟化 / KVM Virtualization", KvmSteps.install),
