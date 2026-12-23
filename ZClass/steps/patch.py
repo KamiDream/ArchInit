@@ -1,11 +1,132 @@
-"""工具步骤：更新 ArchInit。"""
+"""工具步骤：UU 加速器、Timeshift 升级前快照、更新 ArchInit。"""
 import os
 import shlex
 
 from ..config import ROOT_DIR, USER
+from ..model import CANCELLED
+from ..picker import Picker
 from ..shell import Shell
 from ..status import Status
 from ..taskview import TaskView
+
+TIMESHIFT_CONFIG = "/etc/archinit/timeshift-upgrade.conf"
+TIMESHIFT_HOOK = "/etc/pacman.d/hooks/00-timeshift-pre-upgrade.hook"
+TIMESHIFT_SCRIPT = "/usr/local/bin/archinit-timeshift-pre-upgrade"
+TIMESHIFT_DEFAULTS = {
+    "ENABLED": "1",
+    "DEDUP_WINDOW_MINUTES": "30",
+    "SNAPSHOT_COMMENT": "ArchInit pre-upgrade",
+    "SNAPSHOT_TAG": "O",
+    "TIMESHIFT_BIN": "/usr/bin/timeshift",
+    "TIMESHIFT_EXTRA_ARGS": "",
+}
+TIMESHIFT_SCRIPT_CONTENT = r"""#!/bin/sh
+# Managed by ArchInit — create a Timeshift snapshot before pacman/yay upgrades.
+set -u
+
+CONFIG=/etc/archinit/timeshift-upgrade.conf
+[ -r "$CONFIG" ] && . "$CONFIG"
+
+ENABLED=${ENABLED:-1}
+[ "$ENABLED" = "1" ] || exit 0
+
+WINDOW_MINUTES=${DEDUP_WINDOW_MINUTES:-30}
+COMMENT_PREFIX=${SNAPSHOT_COMMENT:-ArchInit pre-upgrade}
+SNAPSHOT_TAG=${SNAPSHOT_TAG:-O}
+TS_BIN=${TIMESHIFT_BIN:-/usr/bin/timeshift}
+EXTRA_ARGS=${TIMESHIFT_EXTRA_ARGS:-}
+
+LOCK=/run/archinit-timeshift-pre-upgrade.lock
+LAST=/run/archinit-timeshift-pre-upgrade.last
+
+[ -x "$TS_BIN" ] || { echo "archinit-timeshift: $TS_BIN not found" >&2; exit 1; }
+
+exec 9>"$LOCK"
+if ! flock -n 9; then
+    echo "archinit-timeshift: another snapshot is already running, skipping"
+    exit 0
+fi
+
+now=$(date +%s)
+if [ -r "$LAST" ]; then
+    last=$(cat "$LAST" 2>/dev/null || echo 0)
+    case "$last" in ''|*[!0-9]*) last=0 ;; esac
+    if [ "$last" -gt 0 ] && [ $((now - last)) -lt $((WINDOW_MINUTES * 60)) ]; then
+        echo "archinit-timeshift: duplicate snapshot skipped (within ${WINDOW_MINUTES}m)"
+        exit 0
+    fi
+fi
+
+comment="$COMMENT_PREFIX $(date '+%Y-%m-%d %H:%M:%S')"
+# shellcheck disable=SC2086
+if "$TS_BIN" --create --comments "$comment" --tags "$SNAPSHOT_TAG" --scripted $EXTRA_ARGS; then
+    printf '%s\n' "$now" > "$LAST"
+    echo "archinit-timeshift: snapshot created: $comment"
+    exit 0
+fi
+
+echo "archinit-timeshift: snapshot failed (aborting update via AbortOnFail)" >&2
+exit 1
+"""
+TIMESHIFT_HOOK_CONTENT = """[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Creating Timeshift snapshot before upgrade...
+When = PreTransaction
+Exec = /usr/local/bin/archinit-timeshift-pre-upgrade
+AbortOnFail
+"""
+
+
+def _render_ts_config(cfg):
+    lines = [
+        "# Managed by ArchInit — Timeshift pre-upgrade snapshot settings",
+        "# 修改后下次 pacman/yay 升级触发 hook 时生效",
+        f"ENABLED={cfg['ENABLED']}",
+        f"DEDUP_WINDOW_MINUTES={cfg['DEDUP_WINDOW_MINUTES']}",
+        f"SNAPSHOT_COMMENT={shlex.quote(cfg['SNAPSHOT_COMMENT'])}",
+        f"SNAPSHOT_TAG={cfg['SNAPSHOT_TAG']}",
+        f"TIMESHIFT_BIN={shlex.quote(cfg['TIMESHIFT_BIN'])}",
+        f"TIMESHIFT_EXTRA_ARGS={shlex.quote(cfg['TIMESHIFT_EXTRA_ARGS'])}",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def _read_ts_config():
+    ok, cur = Shell.sudo_capture(f"cat {shlex.quote(TIMESHIFT_CONFIG)}")
+    cfg = dict(TIMESHIFT_DEFAULTS)
+    if not ok:
+        return cfg
+    for line in cur.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if key not in cfg:
+            continue
+        try:
+            parts = shlex.split(val)
+        except ValueError:
+            parts = [val.strip()]
+        cfg[key] = parts[0] if parts else ""
+    return cfg
+
+
+def _write_ts_config(cfg):
+    ok, out = Shell.sudo("mkdir -p /etc/archinit")
+    if not ok:
+        return False, Shell.brief(out)
+    Shell.sudo_write(TIMESHIFT_CONFIG, _render_ts_config(cfg))
+    Shell.sudo(f"chmod 644 {shlex.quote(TIMESHIFT_CONFIG)}")
+    ok, cur = Shell.sudo_capture(f"cat {shlex.quote(TIMESHIFT_CONFIG)}")
+    if not ok or "DEDUP_WINDOW_MINUTES=" not in cur:
+        return False, "配置写入校验失败 / config not written"
+    return True, ""
 
 
 class PatchSteps:
@@ -42,6 +163,172 @@ class PatchSteps:
                            "请以脚本提示/手机端为准）/ script ended — check QR flow")
         else:
             Status.set("❌ UU 加速器安装步骤未完成 / install step failed")
+        return ok
+
+    # ── Timeshift 升级前快照 ──
+    @classmethod
+    def timeshift(cls):
+        root_fs = Shell.capture("findmnt -n -o FSTYPE / 2>/dev/null").strip()
+        installed = Shell.ok(f"test -e {shlex.quote(TIMESHIFT_HOOK)}")
+        rows = [
+            ("启用 / Enable", "安装 pacman hook（含 AbortOnFail）与升级前快照脚本"),
+            ("停用 / Disable", "删除 hook、脚本与配置"),
+            ("修改参数 / Configure", "去重时间窗口 / 备注前缀 / 快照标签"),
+        ]
+        subtitle = (f"当前状态 / Current: {'已启用 / enabled' if installed else '未启用 / disabled'}"
+                    f" · 根文件系统 / Root FS: {root_fs or 'unknown'}")
+        idx = Picker.choose(
+            "Timeshift 升级前快照 / Timeshift Pre-Upgrade Snapshot", rows,
+            initial=0, subtitle=subtitle, show_filter=False,
+            notice="⚠️ Btrfs 优先：rsync 模式快照较慢，会阻塞 pacman/yay 升级 / "
+                   "Btrfs preferred — rsync snapshots are slow and block upgrades")
+        if not isinstance(idx, int):
+            return CANCELLED
+
+        if idx == 0:
+            def install_timeshift():
+                pkgs = "timeshift"
+                if root_fs == "btrfs":
+                    pkgs += " btrfs-progs"
+                return Shell.pacman(pkgs)
+
+            def enable_config():
+                cfg = _read_ts_config()
+                cfg["ENABLED"] = "1"
+                return _write_ts_config(cfg)
+
+            def write_script():
+                ok, out = Shell.sudo("mkdir -p /usr/local/bin")
+                if not ok:
+                    return False, Shell.brief(out)
+                Shell.sudo_write(TIMESHIFT_SCRIPT, TIMESHIFT_SCRIPT_CONTENT)
+                ok, out = Shell.sudo(f"chmod 755 {shlex.quote(TIMESHIFT_SCRIPT)}")
+                if not ok:
+                    return False, Shell.brief(out)
+                ok, out = Shell.sudo_capture(f"sh -n {shlex.quote(TIMESHIFT_SCRIPT)}")
+                if not ok:
+                    return False, Shell.brief(out)
+                return True
+
+            def write_hook():
+                ok, out = Shell.sudo("mkdir -p /etc/pacman.d/hooks")
+                if not ok:
+                    return False, Shell.brief(out)
+                Shell.sudo_write(TIMESHIFT_HOOK, TIMESHIFT_HOOK_CONTENT)
+                ok, out = Shell.sudo(f"chmod 644 {shlex.quote(TIMESHIFT_HOOK)}")
+                if not ok:
+                    return False, Shell.brief(out)
+                return True
+
+            def verify():
+                ok, hook = Shell.sudo_capture(f"cat {shlex.quote(TIMESHIFT_HOOK)}")
+                if not ok or "AbortOnFail" not in hook or "When = PreTransaction" not in hook:
+                    return False, "hook 校验失败 / hook verification failed"
+                ok, script = Shell.sudo_capture(f"cat {shlex.quote(TIMESHIFT_SCRIPT)}")
+                if not ok or "flock" not in script:
+                    return False, "脚本校验失败 / script verification failed"
+                ok, _ = Shell.sudo_capture(f"test -x {shlex.quote(TIMESHIFT_SCRIPT)}")
+                if not ok:
+                    return False, "脚本不可执行 / script not executable"
+                return True
+
+            ok = TaskView.run("辅助工具 · Timeshift 升级前快照 / Timeshift Pre-Upgrade", [
+                ("安装 timeshift（Btrfs 模式附带 btrfs-progs）/ install packages",
+                 install_timeshift),
+                ("写入/启用配置 /etc/archinit/timeshift-upgrade.conf", enable_config),
+                ("写入快照脚本 /usr/local/bin/archinit-timeshift-pre-upgrade", write_script),
+                ("写入 pacman hook（AbortOnFail）/ write hook", write_hook),
+                ("校验 / verify", verify),
+            ])
+            if ok:
+                fs_note = ("Btrfs rootfs" if root_fs == "btrfs"
+                           else f"rootfs={root_fs or 'unknown'}（rsync 模式可能阻塞升级 / "
+                                "may block upgrades）")
+                Status.set(f"✅ Timeshift 升级前快照已启用（{fs_note}）/ enabled")
+            else:
+                Status.set("❌ 启用 Timeshift 升级前快照失败 / failed")
+            return ok
+
+        if idx == 1:
+            def remove_files():
+                for path in (TIMESHIFT_HOOK, TIMESHIFT_SCRIPT):
+                    ok, out = Shell.sudo(f"rm -f {shlex.quote(path)}")
+                    if not ok:
+                        return False, Shell.brief(out)
+                Shell.sudo(
+                    f"rm -f {shlex.quote(TIMESHIFT_CONFIG)} "
+                    "/run/archinit-timeshift-pre-upgrade.last "
+                    "/run/archinit-timeshift-pre-upgrade.lock")
+                Shell.sudo("rmdir /etc/archinit 2>/dev/null || true")
+                return True
+
+            def verify_removed():
+                for path in (TIMESHIFT_HOOK, TIMESHIFT_SCRIPT, TIMESHIFT_CONFIG):
+                    if Shell.ok(f"test -e {shlex.quote(path)}"):
+                        return False, f"仍存在 / still exists: {path}"
+                return True
+
+            ok = TaskView.run("辅助工具 · Timeshift 升级前快照 / Timeshift Pre-Upgrade", [
+                ("删除 hook、脚本与配置 / remove hook, script & config", remove_files),
+                ("校验已恢复原样 / verify removal", verify_removed),
+            ])
+            Status.set("✅ Timeshift 升级前快照已停用并删除 / disabled" if ok
+                       else "❌ 停用 Timeshift 升级前快照失败 / failed")
+            return ok
+
+        cfg = _read_ts_config()
+
+        notice = ""
+        while True:
+            res = Picker.prompt(
+                "去重时间窗口（分钟）/ Dedup window (minutes)",
+                initial=cfg["DEDUP_WINDOW_MINUTES"], notice=notice,
+                subtitle="同一时间窗口内不重复创建快照（0 = 不去重）/ "
+                         "skip duplicate snapshots within this window (0 = no dedup)")
+            if res is None:
+                return CANCELLED
+            res = res.strip()
+            if res.isdigit():
+                cfg["DEDUP_WINDOW_MINUTES"] = res
+                break
+            notice = "⚠️ 请输入非负整数 / enter a non-negative integer"
+
+        notice = ""
+        while True:
+            res = Picker.prompt(
+                "快照备注前缀 / Snapshot comment prefix",
+                initial=cfg["SNAPSHOT_COMMENT"], notice=notice,
+                subtitle="会自动追加时间；不能为空 / timestamp is appended automatically; must not be empty")
+            if res is None:
+                return CANCELLED
+            res = res.strip()
+            if res:
+                cfg["SNAPSHOT_COMMENT"] = res
+                break
+            notice = "⚠️ 备注不能为空 / comment must not be empty"
+
+        notice = ""
+        while True:
+            res = Picker.prompt(
+                "快照标签 / Snapshot tag (O/B/H/D/W/M)",
+                initial=cfg["SNAPSHOT_TAG"], notice=notice,
+                subtitle="O=按需 / B=启动 / H=每小时 / D=每日 / W=每周 / M=每月 / "
+                         "on-demand, boot, hourly, daily, weekly, monthly")
+            if res is None:
+                return CANCELLED
+            res = res.strip().upper()
+            if res in ("O", "B", "H", "D", "W", "M"):
+                cfg["SNAPSHOT_TAG"] = res
+                break
+            notice = "⚠️ 标签只能是 O/B/H/D/W/M / tag must be one of O/B/H/D/W/M"
+
+        ok, msg = _write_ts_config(cfg)
+        if ok:
+            Status.set(
+                f"✅ Timeshift 快照参数已保存（窗口 {cfg['DEDUP_WINDOW_MINUTES']} 分钟，"
+                f"标签 {cfg['SNAPSHOT_TAG']}）/ saved")
+        else:
+            Status.set(f"❌ 保存参数失败 / failed: {msg}")
         return ok
 
     # ── 更新 ArchInit ──
