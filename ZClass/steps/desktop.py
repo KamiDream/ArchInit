@@ -4,6 +4,7 @@
 命令的进度与输出都留在终端上，方便确认安装过程。
 """
 import os
+import re
 
 from ..config import HOME
 from ..shell import Shell
@@ -14,6 +15,9 @@ DMS_PACKAGE = "dux-shell"
 DMS_EXTRA_PACKAGES = "matugen"
 MANDARA_AUR_PKG = "mandara-bin"
 NIRI_CONF = os.path.join(HOME, ".config/niri/config.kdl")
+DMS_BINDS = os.path.join(HOME, ".config/niri/dms/binds.kdl")
+ARCHINIT_BINDS = os.path.join(HOME, ".config/niri/archinit-binds.kdl")
+ARCHINIT_BINDS_INCLUDE = 'include optional=true "archinit-binds.kdl"'
 
 
 def _is_dms_line(line):
@@ -37,6 +41,13 @@ def _is_noctalia_line(line):
     if not s or s.startswith("//"):
         return False
     return s.startswith("spawn-at-startup") and "noctalia" in s
+
+
+def _is_archinit_binds_line(line):
+    s = line.strip()
+    if not s or s.startswith("//"):
+        return False
+    return "archinit-binds.kdl" in s
 
 
 def _strip_niri_lines(predicate):
@@ -76,6 +87,188 @@ def _disable_mandara_niri():
 
 def _disable_noctalia_niri():
     return _strip_niri_lines(_is_noctalia_line)
+
+
+def _remove_shell_binds():
+    changed = _strip_niri_lines(_is_archinit_binds_line)
+    if os.path.exists(ARCHINIT_BINDS):
+        try:
+            os.remove(ARCHINIT_BINDS)
+            changed = True
+        except OSError:
+            pass
+    return changed
+
+
+def _parse_dms_binds():
+    if not os.path.isfile(DMS_BINDS):
+        return None
+    text = Shell.read_file(DMS_BINDS)
+    result = []
+    in_binds = False
+    header = None
+    body_parts = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("//"):
+            continue
+        if not in_binds:
+            if line.startswith("binds") and "{" in line:
+                in_binds = True
+            continue
+        if header is None:
+            if "{" not in line:
+                if line == "}":
+                    break
+                continue
+            before, after = line.split("{", 1)
+            header = before.strip()
+            after = after.strip()
+            if "}" in after:
+                body = after.split("}", 1)[0].strip()
+                if header and body:
+                    result.append((header, body))
+                header = None
+                body_parts = []
+            else:
+                body_parts = [after] if after else []
+        else:
+            if "}" in line:
+                before = line.split("}", 1)[0].strip()
+                if before:
+                    body_parts.append(before)
+                body = " ".join(body_parts).strip()
+                if header and body:
+                    result.append((header, body))
+                header = None
+                body_parts = []
+            else:
+                body_parts.append(line)
+    return result
+
+
+def _dms_bind_target(shell, header, body):
+    quoted = re.findall(r'"([^"]*)"', body)
+    action = ""
+    if quoted[:3] == ["dms", "ipc", "call"]:
+        args = tuple(quoted[3:])
+        actions = {
+            ("spotlight", "toggle"): "launcher",
+            ("clipboard", "toggle"): "clipboard",
+            ("control-center", "toggle"): "control_center",
+            ("dash", "toggle", "media"): "media",
+            ("powermenu", "toggle"): "power_menu",
+            ("dash", "toggle", "wallpaper"): "wallpaper",
+            ("settings", "focusOrToggle"): "settings",
+            ("lock", "lock"): "lock",
+            ("color-picker", "toggle"): "color_picker",
+            ("night", "toggle"): "night_mode",
+            ("inhibit", "toggle"): "inhibit",
+            ("audio", "increment", "3"): "volume_up",
+            ("audio", "decrement", "3"): "volume_down",
+            ("audio", "mute"): "volume_mute",
+            ("audio", "micmute"): "mic_mute",
+            ("mpris", "playPause"): "media_toggle",
+            ("mpris", "previous"): "media_prev",
+            ("mpris", "next"): "media_next",
+            ("mpris", "increment", "3"): "media_volume_up",
+            ("mpris", "decrement", "3"): "media_volume_down",
+            ("brightness", "increment", "5", ""): "brightness_up",
+            ("brightness", "decrement", "5", ""): "brightness_down",
+            ("keybinds", "toggle", "niri"): "keybinds",
+            ("notifications", "toggle"): "notifications",
+        }
+        action = actions.get(args, "")
+        if not action:
+            return None
+    elif quoted[:2] == ["dms", "screenshot"]:
+        mode = quoted[2] if len(quoted) > 2 else "region"
+        action = {
+            "full": "screenshot_full",
+            "window": "screenshot_window",
+        }.get(mode, "screenshot_region")
+    elif "dms" in body:
+        return None
+    else:
+        return body
+
+    mapping = {
+        "noctalia": {
+            "launcher": 'spawn-sh "noctalia msg panel-toggle launcher"',
+            "clipboard": 'spawn-sh "noctalia msg panel-toggle clipboard"',
+            "control_center": 'spawn-sh "noctalia msg panel-toggle control-center"',
+            "media": 'spawn-sh "noctalia msg panel-toggle control-center media"',
+            "power_menu": 'spawn-sh "noctalia msg panel-toggle session"',
+            "wallpaper": 'spawn-sh "noctalia msg panel-toggle wallpaper"',
+            "settings": 'spawn-sh "noctalia msg settings-toggle"',
+            "lock": 'spawn-sh "noctalia msg session lock"',
+            "color_picker": 'spawn-sh "noctalia msg color-pick"',
+            "night_mode": 'spawn-sh "noctalia msg nightlight-toggle"',
+            "inhibit": 'spawn-sh "noctalia msg caffeine-toggle"',
+            "volume_up": 'spawn-sh "noctalia msg volume-up"',
+            "volume_down": 'spawn-sh "noctalia msg volume-down"',
+            "volume_mute": 'spawn-sh "noctalia msg volume-mute"',
+            "mic_mute": 'spawn-sh "noctalia msg mic-mute"',
+            "media_toggle": 'spawn-sh "noctalia msg media toggle"',
+            "media_prev": 'spawn-sh "noctalia msg media previous"',
+            "media_next": 'spawn-sh "noctalia msg media next"',
+            "media_volume_up": 'spawn-sh "noctalia msg media volume-up"',
+            "media_volume_down": 'spawn-sh "noctalia msg media volume-down"',
+            "brightness_up": 'spawn-sh "noctalia msg brightness-up"',
+            "brightness_down": 'spawn-sh "noctalia msg brightness-down"',
+            "screenshot_region": 'spawn-sh "noctalia msg screenshot-region"',
+            "screenshot_full": 'spawn-sh "noctalia msg screenshot-fullscreen"',
+            "screenshot_window": 'spawn-sh "noctalia msg screenshot-window"',
+        },
+        "mandara": {
+            "launcher": 'spawn "mandara" "msg" "launcher" "toggle"',
+            "media": 'spawn "mandara" "msg" "panel" "open" "media"',
+            "power_menu": 'spawn "mandara" "msg" "session" "menu"',
+            "wallpaper": 'spawn "mandara" "msg" "wallpaper" "picker" "toggle"',
+            "settings": 'spawn "mandara" "studio"',
+            "lock": 'spawn "mandara" "msg" "lock"',
+            "color_picker": 'spawn "mandara" "msg" "color-picker" "pick"',
+            "night_mode": 'spawn "mandara" "msg" "nightlight" "toggle"',
+            "volume_up": 'spawn "mandara" "msg" "audio" "volume" "up"',
+            "volume_down": 'spawn "mandara" "msg" "audio" "volume" "down"',
+            "volume_mute": 'spawn "mandara" "msg" "audio" "mute"',
+            "mic_mute": 'spawn "mandara" "msg" "audio" "mic" "mute"',
+            "brightness_up": 'spawn "mandara" "msg" "brightness" "up" "10"',
+            "brightness_down": 'spawn "mandara" "msg" "brightness" "down" "10"',
+            "screenshot_region": 'spawn "mandara" "msg" "screenshot" "region"',
+            "screenshot_full": 'spawn "mandara" "msg" "screenshot" "screen"',
+            "screenshot_window": 'spawn "mandara" "msg" "screenshot" "window"',
+            "keybinds": 'spawn "mandara" "msg" "keybinds" "toggle"',
+            "notifications": 'spawn "mandara" "msg" "sidebar" "tab" "open" "notifications"',
+        },
+    }
+    return mapping.get(shell, {}).get(action)
+
+
+def _write_shell_binds(shell):
+    parsed = _parse_dms_binds()
+    if not parsed:
+        _remove_shell_binds()
+        return False
+    lines = []
+    for header, body in parsed:
+        target = _dms_bind_target(shell, header, body)
+        if not target:
+            continue
+        target = target.strip()
+        if not target.endswith(";"):
+            target += ";"
+        lines.append(f"    {header} {{ {target} }}")
+    if not lines:
+        _remove_shell_binds()
+        return False
+    content = (
+        f"// Managed by ArchInit — DMS-style shortcuts adapted for {shell}\n"
+        "binds {\n" + "\n".join(lines) + "\n}\n")
+    os.makedirs(os.path.dirname(ARCHINIT_BINDS), exist_ok=True)
+    Shell.write_file(ARCHINIT_BINDS, content)
+    _ensure_niri_line(ARCHINIT_BINDS_INCLUDE)
+    return True
 
 
 def _ensure_niri_line(line):
@@ -160,6 +353,7 @@ class DesktopSteps:
         def disable_mandara():
             _disable_mandara_niri()
             _disable_noctalia_niri()
+            _remove_shell_binds()
             return True
 
         def deploy_setup():
@@ -229,6 +423,8 @@ class DesktopSteps:
                 return False, Shell.brief(out) or "yay installation failed"
             return True
 
+        state = {"shortcuts": True}
+
         def disable_dms():
             _disable_dms_niri()
             _disable_noctalia_niri()
@@ -250,15 +446,22 @@ class DesktopSteps:
                     return False, "Mandara include not found in niri config"
             return True
 
+        def apply_dms_shortcuts():
+            state["shortcuts"] = _write_shell_binds("mandara")
+            return True
+
         ok = TaskView.run("Shell 安装 · Mandara Shell / Mandara Shell", [
             ("检查 yay / check yay", check_yay),
             ("安装 mandara-bin / install package", install_package),
             ("禁用 DMS/Noctalia 的 niri 集成和自启动 / disable other shells", disable_dms),
             ("执行 mandara setup --autostart / run setup", run_setup),
+            ("沿用 DMS 快捷键（无 DMS 则跳过）/ reuse DMS shortcuts if present", apply_dms_shortcuts),
         ])
         if ok:
-            Status.set("✅ Mandara Shell 已安装并配置，重新登录后切换生效 / "
-                       "installed and configured — re-login to switch")
+            note = ("已沿用 DMS 快捷键" if state["shortcuts"]
+                    else "未检测到 DMS 快捷键配置，保留默认快捷键")
+            Status.set(f"✅ Mandara Shell 已安装并配置（{note}），重新登录后切换生效 / "
+                       f"installed and configured — re-login to switch")
         else:
             Status.set("❌ Mandara Shell 安装/配置失败 / failed")
         return ok
@@ -270,6 +473,8 @@ class DesktopSteps:
             if not ok:
                 return False, Shell.brief(out) or "package installation failed"
             return True
+
+        state = {"shortcuts": True}
 
         def disable_other_shells():
             _disable_dms_niri()
@@ -285,14 +490,21 @@ class DesktopSteps:
                 return False, "noctalia autostart entry not found in niri config"
             return True
 
+        def apply_dms_shortcuts():
+            state["shortcuts"] = _write_shell_binds("noctalia")
+            return True
+
         ok = TaskView.run("Shell 安装 · Noctalia Shell / Noctalia Shell", [
             ("安装 noctalia / install noctalia", install_packages),
             ("禁用 DMS/Mandara 的 niri 集成 / disable other shells", disable_other_shells),
             ("配置 niri 自启动 / configure autostart", enable_autostart),
+            ("沿用 DMS 快捷键（无 DMS 则跳过）/ reuse DMS shortcuts if present", apply_dms_shortcuts),
         ])
         if ok:
-            Status.set("✅ Noctalia Shell 已安装并配置，重新登录后切换生效 / "
-                       "installed and configured — re-login to switch")
+            note = ("已沿用 DMS 快捷键" if state["shortcuts"]
+                    else "未检测到 DMS 快捷键配置，保留默认快捷键")
+            Status.set(f"✅ Noctalia Shell 已安装并配置（{note}），重新登录后切换生效 / "
+                       f"installed and configured — re-login to switch")
         else:
             Status.set("❌ Noctalia Shell 安装/配置失败 / failed")
         return ok

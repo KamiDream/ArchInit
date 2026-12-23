@@ -172,6 +172,8 @@ python3 archinit.py
 >
 > ⚠️ **Mandara Shell 为尝鲜功能，可能有兼容问题 / Mandara Shell is experimental — use at your own risk.**
 >
+> ⌨️ **快捷键：检测到 DMS 的 `~/.config/niri/dms/binds.kdl` 时，Noctalia / Mandara 会沿用其中可映射的 DMS 键位（写入 `~/.config/niri/archinit-binds.kdl`）；没有 DMS 配置则跳过，保留默认快捷键 / Shortcuts: when `~/.config/niri/dms/binds.kdl` exists, Noctalia/Mandara reuse convertible DMS keybinds via `~/.config/niri/archinit-binds.kdl`; otherwise skipped and defaults are kept.**
+>
 > 如需安装后自动配置（Dux 为 `dms setup headless`，Noctalia 为 niri `spawn-at-startup`，Mandara 为 `mandara setup`），请先确保已安装受支持的合成器（可先运行「桌面安装 → niri 核心组件」安装 niri，再回到本分类）。
 > To let post-install configuration run automatically (`dms setup headless` for Dux, niri `spawn-at-startup` for Noctalia, `mandara setup` for Mandara), make sure a supported compositor is installed first (e.g. run Desktop Install → Niri Core Components to install niri, then come back to Shell Install).
 
@@ -185,13 +187,13 @@ python3 archinit.py
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 安装 Noctalia Shell / Install Noctalia Shell | 通过官方仓库 `pacman -S --needed --noconfirm noctalia` 安装。安装后会禁用 DMS / Mandara 的 niri 集成与自启动，并在 `~/.config/niri/config.kdl` 确保有 `spawn-at-startup "noctalia"`；重新登录后生效。如需 Noctalia 的面板/启动器快捷键，可按 Noctalia 文档在 niri 中添加 `spawn-sh "noctalia msg panel-toggle launcher"` 等绑定 / Installs `noctalia` from the official repo, disables DMS/Mandara niri integration and autostart, and ensures `spawn-at-startup "noctalia"` exists in `~/.config/niri/config.kdl`; re-login to apply. Add Noctalia's suggested niri keybinds manually if desired |
+| 📦 安装 Noctalia Shell / Install Noctalia Shell | 通过官方仓库 `pacman -S --needed --noconfirm noctalia` 安装。安装后会禁用 DMS / Mandara 的 niri 集成与自启动，并在 `~/.config/niri/config.kdl` 确保有 `spawn-at-startup "noctalia"`；重新登录后生效。若检测到 `~/.config/niri/dms/binds.kdl`，会自动生成 `~/.config/niri/archinit-binds.kdl` 并引入 niri 配置，沿用可映射的 DMS 键位；若无 DMS 配置则跳过并保留默认快捷键。其他 Noctalia 快捷键可按其文档补充 / Installs `noctalia` from the official repo, disables DMS/Mandara niri integration and autostart, and ensures `spawn-at-startup "noctalia"` exists in `~/.config/niri/config.kdl`; re-login to apply. If `~/.config/niri/dms/binds.kdl` exists, `~/.config/niri/archinit-binds.kdl` is generated and included to reuse convertible DMS keybinds; otherwise defaults are kept |
 
 #### Step 3: 安装 Mandara Shell（尝鲜，需要 yay）/ Install Mandara Shell (experimental, requires yay)
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`。安装完成后自动执行非交互的 `mandara setup --compositor <检测到的合成器> --autostart` 接入合成器。切换时会移除 niri 配置中的 `dms/` include、Noctalia `spawn-at-startup` 和 `dms.service` 自启动 wants，然后由 `mandara setup` 写入 Mandara include；重新登录后生效 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`, then automatically runs non-interactive `mandara setup --compositor <detected> --autostart`. When switching from Dux Shell or Noctalia, DMS `dms/` includes, `dms.service` autostart wants and Noctalia autostart lines are removed before Mandara writes its include; re-login to apply |
+| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`。安装完成后自动执行非交互的 `mandara setup --compositor <检测到的合成器> --autostart` 接入合成器。切换时会移除 niri 配置中的 `dms/` include、Noctalia `spawn-at-startup` 和 `dms.service` 自启动 wants，然后由 `mandara setup` 写入 Mandara include；若检测到 `~/.config/niri/dms/binds.kdl`，还会生成 `~/.config/niri/archinit-binds.kdl` 沿用可映射的 DMS 快捷键，无 DMS 配置则保留默认快捷键；重新登录后生效 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`, then automatically runs non-interactive `mandara setup --compositor <detected> --autostart`. When switching from Dux Shell or Noctalia, DMS `dms/` includes, `dms.service` autostart wants and Noctalia autostart lines are removed before Mandara writes its include. If `~/.config/niri/dms/binds.kdl` exists, `~/.config/niri/archinit-binds.kdl` is generated to reuse convertible DMS keybinds; otherwise defaults are kept. Re-login to apply |
 
 ---
 
