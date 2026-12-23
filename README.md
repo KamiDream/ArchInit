@@ -60,7 +60,7 @@ python3 archinit.py
 >
 > 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
 > - **🖥️ 桌面安装 / Desktop Install**：安装 Dux Shell（原 DMS，pacman/yay）
-> - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
+> - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含 niri 合成器、密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
@@ -71,7 +71,7 @@ python3 archinit.py
 >
 > Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
 > - **Desktop Install**: Install Dux Shell (formerly DMS) via pacman/yay
-> - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
+> - **Basic Initialization**: Niri core components (incl. niri compositor, keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
@@ -110,7 +110,7 @@ python3 archinit.py
 
 | 操作 / Action                        | 说明 / Description                                                              |
 | ------------------------------------ | ------------------------------------------------------------------------------- |
-| 📦 安装核心组件 / Install core packages | `kimageformats`（KDE 图像格式插件 / KDE image format plugins）、`power-profiles-daemon`（电源管理 / power management）、`cava`（终端音频可视化 / audio visualizer） |
+| 📦 安装核心组件 / Install core packages | `niri`（Wayland 合成器 / Wayland compositor）、`kimageformats`（KDE 图像格式插件 / KDE image format plugins）、`power-profiles-daemon`（电源管理 / power management）、`cava`（终端音频可视化 / audio visualizer） |
 | 🖼️ 安装 xdg-desktop-portal-gnome | `xdg-desktop-portal-gnome`（niri 下 GTK/GNOME 应用的桌面门户后端：文件选择器、截图、全局搜索等 / desktop portal backend for GTK/GNOME apps under niri） |
 | 🙈 隐藏 Nautilus 启动菜单入口 / Hide Nautilus from launcher | `xdg-desktop-portal-gnome` 依赖 `nautilus`，会多出一个「Files」启动器入口；不能卸载该包，写用户级 `~/.local/share/applications/org.gnome.Nautilus.desktop`（`NoDisplay=true`）在启动菜单中隐藏它 / `xdg-desktop-portal-gnome` depends on `nautilus`, which adds a "Files" launcher entry; the package can't be removed, so a user-level `~/.local/share/applications/org.gnome.Nautilus.desktop` (`NoDisplay=true`) hides it from menus |
 | 🔐 安装密钥库 / Install keyring packages | `gnome-keyring`、`libsecret`、`seahorse`（密钥环守护进程、Secret Service API 库、图形化管理工具；重新登录后 `gnome-keyring-daemon` 自动启动 / keyring daemon, Secret Service API library, GUI manager; starts on next login） |

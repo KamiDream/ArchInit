@@ -37,6 +37,8 @@ class BasicSteps:
             return True
 
         ok = TaskView.run("基础初始化 · niri 核心组件 / Core Components", [
+            ("安装 niri 合成器 / install niri",
+             lambda: Shell.pacman("niri")),
             ("安装 kimageformats / power-profiles-daemon / cava",
              lambda: Shell.pacman("kimageformats power-profiles-daemon cava")),
             ("安装 xdg-desktop-portal-gnome",
