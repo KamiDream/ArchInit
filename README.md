@@ -61,7 +61,7 @@ python3 archinit.py
 > 十大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
 > - **🧱 基础初始化 / Basic Initialization**：AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **🖥️ 桌面安装 / Desktop Install**：niri 核心组件（含 niri 合成器、密钥库、xdg-desktop-portal-gnome）
-> - **🐚 Shell 安装 / Shell Install**：安装 Dux Shell（原 DMS，pacman/yay）或 Mandara Shell（yay），安装后自动执行各自的 setup（二选一）
+> - **🐚 Shell 安装 / Shell Install**：安装 Dux Shell（原 DMS，pacman/yay）或 Mandara Shell（yay），安装后自动执行 setup，可相互切换
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
@@ -73,7 +73,7 @@ python3 archinit.py
 > Ten categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
 > - **Basic Initialization**: AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **Desktop Install**: Niri core components (incl. niri compositor, keyring, xdg-desktop-portal-gnome)
-> - **Shell Install**: Install Dux Shell (formerly DMS) via pacman/yay or Mandara Shell via yay, each auto-running its setup after installation (choose one)
+> - **Shell Install**: Install Dux Shell (formerly DMS) via pacman/yay or Mandara Shell via yay, each auto-running its setup after installation; switch between them by re-running the other step
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
@@ -163,7 +163,7 @@ python3 archinit.py
 > 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
 > This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
 >
-> ⚠️ **Dux Shell 与 Mandara Shell 二选一，不要同时安装 / Choose either Dux Shell or Mandara Shell — do not install both.**
+> ⚠️ **Dux Shell 与 Mandara Shell 可相互切换；重新执行对应步骤会禁用另一个 Shell 并调整/覆盖配置 / Dux Shell and Mandara Shell can be switched by re-running the other step, which disables the other shell and adjusts/overwrites configs.**
 >
 > 如需安装后自动执行 setup（Dux 为 `dms setup headless`，Mandara 为 `mandara setup`），请先确保已安装受支持的合成器（可先运行「桌面安装 → niri 核心组件」安装 niri，再回到本分类）。
 > To let the post-install setup run automatically (`dms setup headless` for Dux, `mandara setup` for Mandara), make sure a supported compositor is installed first (e.g. run Desktop Install → Niri Core Components to install niri, then come back to Shell Install).
@@ -172,13 +172,13 @@ python3 archinit.py
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell matugen` 安装（同时装动态取色依赖 `matugen`）；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git matugen`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行非交互的 `dms setup headless --compositor <检测到的合成器> --skip-existing`（检测到 kitty/ghostty/alacritty 时附带 `--terminal`）。若已有 niri 配置但没有引入 `dms/`，会改用 `--force` 备份后重新部署；若 `dms.service` 没有随 niri 启动，会补 `systemctl --user add-wants niri.service dms`，失败则回退追加 `spawn-at-startup "dms" "run"` / Prefers `pacman -S --needed --noconfirm dux-shell matugen` (installing the dynamic theming dependency `matugen`); falls back to `yay -S --needed --noconfirm dux-shell-git matugen` if unavailable. The official interactive installer is not run; after installation, a non-interactive `dms setup headless --compositor <detected> --skip-existing` (with `--terminal` when kitty/ghostty/alacritty is detected) runs automatically if niri / Hyprland / mango is detected. If an existing niri config has no `dms/` includes, it is backed up and redeployed with `--force`; if `dms.service` is not started with niri, `systemctl --user add-wants niri.service dms` is applied, falling back to appending `spawn-at-startup "dms" "run"` |
+| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell matugen` 安装（同时装动态取色依赖 `matugen`）；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git matugen`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行非交互的 `dms setup headless --compositor <检测到的合成器> --skip-existing`（检测到 kitty/ghostty/alacritty 时附带 `--terminal`）。若已有 niri 配置但没有引入 `dms/`，会改用 `--force` 备份后重新部署；若 `dms.service` 没有随 niri 启动，会补 `systemctl --user add-wants niri.service dms`，失败则回退追加 `spawn-at-startup "dms" "run"`。切换时会先移除 niri 配置中的 Mandara include；若配置没有 `dms/` 引入则会用 `--force` 备份后覆盖为 DMS 配置 / Prefers `pacman -S --needed --noconfirm dux-shell matugen` (installing the dynamic theming dependency `matugen`); falls back to `yay -S --needed --noconfirm dux-shell-git matugen` if unavailable. The official interactive installer is not run; after installation, a non-interactive `dms setup headless --compositor <detected> --skip-existing` (with `--terminal` when kitty/ghostty/alacritty is detected) runs automatically if niri / Hyprland / mango is detected. If an existing niri config has no `dms/` includes, it is backed up and redeployed with `--force`; if `dms.service` is not started with niri, `systemctl --user add-wants niri.service dms` is applied, falling back to appending `spawn-at-startup "dms" "run"`. When switching from Mandara, its niri include lines are removed first; if the config lacks `dms/` includes it is backed up and overwritten with the DMS config via `--force` |
 
 #### Step 2: 安装 Mandara Shell（需要 yay）/ Install Mandara Shell (requires yay)
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`。安装完成后自动执行一次交互式 `mandara setup` 接入合成器；与 Dux Shell 二选一，不要同时安装 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`, then automatically runs interactive `mandara setup` to connect it to your compositor. Choose it **or** Dux Shell, not both |
+| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`。安装完成后自动执行一次交互式 `mandara setup` 接入合成器。切换时会移除 niri 配置中的 `dms/` include 和 `dms.service` 自启动 wants，然后由 `mandara setup` 写入 Mandara include；重新登录后生效 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`, then automatically runs interactive `mandara setup`. When switching from Dux Shell, DMS `dms/` includes and `dms.service` autostart wants are removed before Mandara writes its include; re-login to apply |
 
 ---
 

@@ -14,6 +14,58 @@ from ..taskview import TaskView
 DMS_PACKAGE = "dux-shell"
 DMS_EXTRA_PACKAGES = "matugen"
 MANDARA_AUR_PKG = "mandara-bin"
+NIRI_CONF = os.path.join(HOME, ".config/niri/config.kdl")
+
+
+def _is_dms_line(line):
+    s = line.strip()
+    if not s or s.startswith("//"):
+        return False
+    return ('"dms/' in s or "'dms/" in s
+            or (s.startswith("spawn-at-startup") and '"dms"' in s))
+
+
+def _is_mandara_line(line):
+    s = line.strip()
+    if not s or s.startswith("//"):
+        return False
+    return ("mandara/generated" in s
+            or (s.startswith("spawn-at-startup") and "mandara" in s))
+
+
+def _strip_niri_lines(predicate):
+    if not os.path.isfile(NIRI_CONF):
+        return False
+    text = Shell.read_file(NIRI_CONF)
+    lines = text.splitlines()
+    kept = [line for line in lines if not predicate(line)]
+    if len(kept) == len(lines):
+        return False
+    Shell.write_file(NIRI_CONF, "\n".join(kept) + "\n")
+    return True
+
+
+def _disable_dms_niri():
+    changed = _strip_niri_lines(_is_dms_line)
+    systemd_user = os.path.join(HOME, ".config/systemd/user")
+    if os.path.isdir(systemd_user):
+        for name in os.listdir(systemd_user):
+            if not name.endswith(".wants"):
+                continue
+            link = os.path.join(systemd_user, name, "dms.service")
+            if os.path.lexists(link):
+                try:
+                    os.remove(link)
+                    changed = True
+                except OSError:
+                    pass
+    if changed:
+        Shell.capture_all("systemctl --user daemon-reload 2>/dev/null || true")
+    return changed
+
+
+def _disable_mandara_niri():
+    return _strip_niri_lines(_is_mandara_line)
 
 
 class DesktopSteps:
@@ -70,6 +122,8 @@ class DesktopSteps:
         if not ok:
             print(Style.yellow("    ⚠️  Dux Shell 安装失败 / installation failed"))
             return False
+        if _disable_mandara_niri():
+            print("    已从 niri 配置移除 Mandara 项 / removed Mandara integration from niri config")
         print("    ✅ Dux Shell 已安装 / installed")
         compositor = next(
             (name for cmd, name in (("niri", "niri"), ("Hyprland", "hyprland"),
@@ -83,7 +137,7 @@ class DesktopSteps:
             return True
         terminal = next(
             (t for t in ("kitty", "ghostty", "alacritty") if Shell.which(t)), "")
-        niri_conf = os.path.join(HOME, ".config/niri/config.kdl")
+        niri_conf = NIRI_CONF
         setup_cmd = f"dms setup headless --compositor {compositor} --skip-existing"
         if compositor == "niri" and os.path.isfile(niri_conf):
             existing = Shell.read_file(niri_conf)
@@ -120,7 +174,8 @@ class DesktopSteps:
                     "请检查 `systemctl --user status dms.service` / "
                     "DMS autostart entry not found — check dms.service"))
                 return False
-        print("    ✅ Dux Shell 已安装并完成 `dms setup headless` / installed and configured")
+        print("    ✅ Dux Shell 已安装并完成 `dms setup headless`；重新登录后切换到 Dux Shell / "
+              "installed and configured — log out and back in to switch to Dux Shell")
         return True
 
     @staticmethod
@@ -140,6 +195,8 @@ class DesktopSteps:
         if not Shell.which("mandara"):
             print(Style.yellow("    ⚠️  未找到 mandara 命令，安装可能未完成 / mandara command not found"))
             return False
+        if _disable_dms_niri():
+            print("    已从 niri 配置/自启动移除 DMS 项 / removed DMS integration and autostart")
         print("    ✅ Mandara Shell 已安装 / installed")
         print(">>> Running `mandara setup` (interactive setup)...")
         setup_ok = Shell.run_in_tty("mandara setup")
@@ -148,5 +205,13 @@ class DesktopSteps:
                 "    ⚠️  `mandara setup` 未完成；可稍后手动运行 `mandara setup` / "
                 "setup did not finish — run `mandara setup` manually later"))
             return False
-        print("    ✅ Mandara Shell 已安装并完成 `mandara setup` / installed and configured")
+        if Shell.which("niri"):
+            conf = Shell.read_file(NIRI_CONF)
+            if "mandara/generated" not in conf:
+                print(Style.yellow(
+                    "    ⚠️  niri 配置中未找到 Mandara include；请检查 `mandara setup` / "
+                    "Mandara include not found in niri config"))
+                return False
+        print("    ✅ Mandara Shell 已安装并完成 `mandara setup`；重新登录后切换到 Mandara Shell / "
+              "installed and configured — log out and back in to switch to Mandara Shell")
         return True

@@ -31,8 +31,8 @@ class Catalog:
                 Step("安装 Mandara Shell（需要 yay）/ Install Mandara Shell (requires yay)",
                      DesktopSteps.install_mandara),
             ], warning=[
-                "⚠️ Dux Shell 与 Mandara Shell 二选一，不要同时安装",
-                "⚠️ Choose either Dux Shell or Mandara Shell — do not install both",
+                "⚠️ Dux Shell 与 Mandara Shell 可相互切换；切换会禁用另一个并调整/覆盖配置",
+                "⚠️ Dux Shell and Mandara Shell can be switched; switching disables the other and adjusts/overwrites configs",
             ]),
             Category("KVM 安装 / KVM Install", [
                 Step("KVM 虚拟化 / KVM Virtualization", KvmSteps.install),
