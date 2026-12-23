@@ -53,7 +53,7 @@ class Catalog:
             ]),
             Category("辅助工具 / Auxiliary Tools", [
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),
-                Step("Timeshift 升级前快照 / Timeshift Pre-Upgrade Snapshot", PatchSteps.timeshift),
+                Step("Timeshift 升级前快照与恢复 / Timeshift Pre-Upgrade & Restore", PatchSteps.timeshift),
                 Step("UU 加速器安装 / UU Accelerator Install", PatchSteps.uu),
             ]),
             Category("编程初始化 / Coding Setup", [

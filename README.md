@@ -65,7 +65,7 @@ python3 archinit.py
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
-> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、Timeshift 升级前快照、安装 UU 加速器
+> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、Timeshift 升级前快照与恢复、安装 UU 加速器
 > - **💻 编程初始化 / Coding Setup**：初始化 Git（用户名、邮箱、SSH 密钥）、串口权限（uucp 组）、STM32CubeMX 窗口修复（AWT）、ST-LINK 探针权限（udev）、PlatformIO udev 规则（含 Pico）
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
@@ -76,7 +76,7 @@ python3 archinit.py
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
-> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, Timeshift pre-upgrade snapshot, install UU Accelerator
+> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, Timeshift pre-upgrade snapshot & restore, install UU Accelerator
 > - **Coding Setup**: Initialize Git (user name, email, SSH key), serial port access (uucp group), STM32CubeMX AWT fix, ST-LINK probe access (udev), PlatformIO udev rules (incl. Pico)
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
@@ -339,7 +339,7 @@ python3 archinit.py
 > 实现提示：选择器在 [`ZClass/picker.py`](ZClass/picker.py) 中实现，方向键转义序列（`\E[A` / `\EOA` 等）由自身解析，不依赖 terminfo，因此在 kitty、foot、xterm 等不同终端下行为一致；它**复用主界面窗口**（不嵌套 `initscr`/`endwin`），退出后方向键不会失效。`.desktop` 的 `Exec` 行会去掉 field code、剥掉 `env VAR=VAL` 前缀、非绝对路径用 `which` 解析，启动时传入完整 argv。
 > Implementation note: the picker lives in [`ZClass/picker.py`](ZClass/picker.py) and decodes arrow-key escape sequences (`\E[A` / `\EOA`, etc.) itself instead of relying on terminfo, so it behaves the same in kitty, foot, xterm, etc. It **reuses the main window** (no nested `initscr`/`endwin`), so arrow keys keep working after it closes. `Exec` lines are sanitized (field codes removed, `env VAR=VAL` prefix stripped, non-absolute program resolved via `which`) and the full argv is launched.
 
-#### Step 2: Timeshift 升级前快照 / Timeshift Pre-Upgrade Snapshot
+#### Step 2: Timeshift 升级前快照与恢复 / Timeshift Pre-Upgrade & Restore
 
 > 在 `yay -Syu` / `pacman -Syu` 升级前自动创建一次 Timeshift 快照；通过 pacman PreTransaction hook 实现，`AbortOnFail` 保证快照失败时不继续升级。
 > Creates a Timeshift snapshot before `yay -Syu` / `pacman -Syu` upgrades via a pacman PreTransaction hook; `AbortOnFail` aborts the upgrade if the snapshot fails.
@@ -352,10 +352,12 @@ python3 archinit.py
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 🔀 启用/停用/修改参数 / Enable / Disable / Configure | 光标列表选择：**启用**（安装 `timeshift`，Btrfs 模式下附带 `btrfs-progs`，写入配置/脚本/hook 并校验）、**停用**（删除 hook、脚本与配置，完全恢复原样）、**修改参数**（去重窗口 / 备注前缀 / 快照标签）/ Choose Enable (installs `timeshift` + `btrfs-progs` on Btrfs, writes config/script/hook and verifies), Disable (removes hook, script and config), or Configure (dedup window / comment prefix / tag) |
+| 🔀 启用/停用/修改参数/恢复快照 / Enable / Disable / Configure / Restore | 光标列表选择：**启用**（安装 `timeshift`，Btrfs 模式下附带 `btrfs-progs`，写入配置/脚本/hook 并校验）、**停用**（删除 hook、脚本与配置，完全恢复原样）、**修改参数**（去重窗口 / 快照数量上限 / 备注前缀 / 快照标签）、**恢复快照**（见下）/ Choose Enable (installs `timeshift` + `btrfs-progs` on Btrfs, writes config/script/hook and verifies), Disable (removes hook, script and config), Configure (dedup window / max snapshots / comment prefix / tag), or Restore (below) |
+| ♻️ 恢复快照 / Restore snapshot | 用 `timeshift --list` 列出已有快照，光标列表选择并二次确认后执行 `timeshift --restore --snapshot <name> --scripted --skip-grub`（自动附带当前根分区的 `--target`）；完成后提示立即重启 / Lists snapshots with `timeshift --list`, lets you pick and confirm, then runs restore with `--scripted --skip-grub` (auto `--target` for the current root device) and reminds you to reboot |
 | 📝 生成文件 / Files | `/etc/archinit/timeshift-upgrade.conf`（配置）、`/usr/local/bin/archinit-timeshift-pre-upgrade`（快照脚本）、`/etc/pacman.d/hooks/00-timeshift-pre-upgrade.hook`（`PreTransaction` + `AbortOnFail`）/ config, script and hook |
 | 🔁 去重 / Dedup | 脚本用 `flock` 防止并发，并用 `/run/archinit-timeshift-pre-upgrade.last` + 时间窗口（默认 30 分钟）避免 yay 多事务/重试在更新过程中重复快照 / `flock` plus a `/run` timestamp + window (default 30 min) prevents duplicate snapshots across yay's transactions / retries |
-| ⚙️ 可配置参数 / Configurable | `ENABLED`（1/0）、`DEDUP_WINDOW_MINUTES`（0 表示不去重）、`SNAPSHOT_COMMENT`（自动追加时间）、`SNAPSHOT_TAG`（O/B/H/D/W/M）、`TIMESHIFT_BIN`、`TIMESHIFT_EXTRA_ARGS` / configurable via the config file |
+| 🗂️ 数量上限 / Max snapshots | 自动快照默认最多保留 **10** 个；创建第 11 个后，按备注前缀匹配到本工具创建的快照，自动删除最旧的一个。上限可在「修改参数」里调整，最小 3 个 / Keeps at most **10** automatic snapshots by default; after creating the 11th, the oldest snapshot matching the comment prefix is deleted. Configurable via Configure, minimum 3 |
+| ⚙️ 可配置参数 / Configurable | `ENABLED`（1/0）、`DEDUP_WINDOW_MINUTES`（0 表示不去重）、`MAX_SNAPSHOTS`（默认 10，最小 3）、`SNAPSHOT_COMMENT`（自动追加时间）、`SNAPSHOT_TAG`（O/B/H/D/W/M）、`TIMESHIFT_BIN`、`TIMESHIFT_EXTRA_ARGS` / configurable via the config file |
 
 #### Step 3: UU 加速器安装 / UU Accelerator Install
 
