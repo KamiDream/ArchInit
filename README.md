@@ -59,7 +59,7 @@ python3 archinit.py
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (such as the UU Accelerator installer) hand the terminal back temporarily.
 >
 > 十大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
-> - **🧱 基础初始化 / Basic Initialization**：AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
+> - **🧱 基础初始化 / Basic Initialization**：AUR 助手、dux-files 文件管理器（dux-files-bin）、系统拓展组件、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **🖥️ 桌面安装 / Desktop Install**：niri 核心组件（含 niri 合成器、密钥库、xdg-desktop-portal-gnome）
 > - **🐚 Shell 安装 / Shell Install**：安装 Dux Shell（原 DMS，pacman/yay）或 Mandara Shell（yay），安装后自动执行 setup，可相互切换
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
@@ -71,7 +71,7 @@ python3 archinit.py
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
 > Ten categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
-> - **Basic Initialization**: AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
+> - **Basic Initialization**: AUR helper, dux-files file manager (dux-files-bin), system extensions, Kitty font, NTFS tools, Rime-ice
 > - **Desktop Install**: Niri core components (incl. niri compositor, keyring, xdg-desktop-portal-gnome)
 > - **Shell Install**: Install Dux Shell (formerly DMS) via pacman/yay or Mandara Shell via yay, each auto-running its setup after installation; switch between them by re-running the other step
 > - **KVM Install**: KVM virtualization
@@ -101,20 +101,25 @@ python3 archinit.py
 | 📦 安装 AUR 助手 / Install AUR helpers     | `base-devel`、`yay`、`paru`、`clash-verge-rev` |
 | 🔄 更新系统 / System upgrade               | `pacman -Syyu`（刷新软件列表并更新系统到最新）/ Sync package lists and upgrade the system |
 
-#### Step 2: 系统拓展组件 / System Extensions
+#### Step 2: dux-files 文件管理器 / Dux Files File Manager
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 📦 安装 dux-files-bin / Install dux-files-bin | 通过 AUR 助手安装 `dux-files-bin`（Dux Labs 的 Wayland 文件管理器，基于 Quickshell，自带归档、搜索、设备与 portal 文件选择器支持）/ Install `dux-files-bin` via the AUR helper (Wayland file manager from Dux Labs built with Quickshell, with built-in archive, search, devices and portal file chooser support) |
+
+#### Step 3: 系统拓展组件 / System Extensions
 
 | 操作 / Action                                | 说明 / Description                                                                                                                                                                                                                                                                     |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📦 安装文件管理器 / Install file manager        | 通过 AUR 助手安装 `dux-files-bin`（Dux Labs 的 Wayland 文件管理器，基于 Quickshell，自带归档、搜索、设备与 portal 文件选择器支持）/ Install `dux-files-bin` via the AUR helper (Wayland file manager from Dux Labs built with Quickshell, with built-in archive, search, devices and portal file chooser support) |
 | 📦 安装基础包 / Install base packages           | `fastfetch`, `fcitx5-im`（中文输入法 / Chinese input）、`fcitx5-rime`、`fuse2`、`vim`、`firefox`、`udisks2`（可移动设备挂载 / removable media mounting） |
 | 🔧 设置默认文件管理器 / Set default file manager | 将 `dev.duxlabs.files.desktop` 设为 `inode/directory` 的默认处理程序 / Set `dev.duxlabs.files.desktop` as the default handler for `inode/directory` |
-| 🧹 NTFS 工具说明 / NTFS tools note | NTFS 修复/恢复工具集由 `ntfsprogs-plus` 提供（本分类 Step 4 安装），它与 `ntfs-3g` 冲突、只装其一；可用 `sudo ntfsfix -d /dev/sdXN` 清除 Windows 未安全弹出导致的脏盘标志 / NTFS repair/recovery tools are provided by `ntfsprogs-plus` (installed in Step 4 of this category), which conflicts with `ntfs-3g` (install only one); use `sudo ntfsfix -d /dev/sdXN` to clear the dirty flag from an unsafe Windows eject |
+| 🧹 NTFS 工具说明 / NTFS tools note | NTFS 修复/恢复工具集由 `ntfsprogs-plus` 提供（本分类 Step 5 安装），它与 `ntfs-3g` 冲突、只装其一；可用 `sudo ntfsfix -d /dev/sdXN` 清除 Windows 未安全弹出导致的脏盘标志 / NTFS repair/recovery tools are provided by `ntfsprogs-plus` (installed in Step 5 of this category), which conflicts with `ntfs-3g` (install only one); use `sudo ntfsfix -d /dev/sdXN` to clear the dirty flag from an unsafe Windows eject |
 | 💾 自动挂载守护进程 / Auto-mount daemon          | 安装 `udiskie` 与 `gvfs`，并注册 systemd user 服务 `/usr/bin/udiskie`（`Restart=on-failure`）实现「插入即自动挂载」；`gvfs` 同时供 dux-files 访问网络共享 / Install `udiskie` & `gvfs`, enable a systemd user service for `/usr/bin/udiskie` (WM-independent); `gvfs` also lets dux-files access network shares |
 | 🌐 配置 locale / Configure locale               | 自动取消注释 `/etc/locale.gen` 中的 `zh_CN.UTF-8`，运行 `locale-gen`，设置系统 locale / Auto-uncomment `zh_CN.UTF-8` in `/etc/locale.gen`, run `locale-gen`, set system locale |
 | 🔤 安装字体 / Install fonts                     | `wqy-microhei`、`wqy-microhei-lite`、`wqy-bitmapfont`、`wqy-zenhei`、`ttf-arphic-ukai`、`ttf-arphic-uming`、`noto-fonts-cjk`、`ttf-jetbrains-mono-nerd`、`ttf-fira-code`、`inter-font` 等中英文与 Nerd 字体 / Chinese & Nerd fonts 、`noto-fonts-emoji` |
 | 📁 配置 XDG 用户目录 / Configure XDG user dirs  | 安装 `xdg-user-dirs`，以英文 locale 运行 `xdg-user-dirs-update`，生成英文文件夹名（Desktop、Downloads 等），系统 locale 保持中文 / Install `xdg-user-dirs`, run `xdg-user-dirs-update` with English locale so folder names are English, system locale stays Chinese |
 
-#### Step 3: Kitty 字体 / Kitty Font
+#### Step 4: Kitty 字体 / Kitty Font
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
@@ -124,13 +129,13 @@ python3 archinit.py
 > 重启 Kitty 生效。想换字体就改 `kitty.conf` 里的 `font_family`（可用家族名：`JetBrainsMono Nerd Font`、`JetBrainsMono Nerd Font Mono`、`JetBrainsMono Nerd Font Propo`），`fc-list | grep -i jetbrains` 可以看有哪些。
 > Restart Kitty to apply. To switch fonts edit `font_family` in `kitty.conf`; `fc-list | grep -i jetbrains` lists the available families.
 
-#### Step 4: NTFS 增强工具 / NTFS Enhanced Tools
+#### Step 5: NTFS 增强工具 / NTFS Enhanced Tools
 
 | 操作 / Action                            | 说明 / Description |
 | ---------------------------------------- | ------------------ |
 | 🧹 安装 ntfsprogs-plus / Install toolset  | 通过 AUR 助手安装 `ntfsprogs-plus`（增强版 NTFS 修复/恢复工具集，含 `ntfsfix` 增强、`ntfsundelete`、`ntfsdump` 等）；与 `ntfs-3g` 冲突、只装其一 / Install `ntfsprogs-plus` via the AUR helper; conflicts with `ntfs-3g` (install only one) |
 
-#### Step 5: 雾凇拼音 / Rime-ice Input Method
+#### Step 6: 雾凇拼音 / Rime-ice Input Method
 
 | 操作 / Action                         | 说明 / Description |
 | ------------------------------------- | ------------------ |

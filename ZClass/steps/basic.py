@@ -20,6 +20,16 @@ def _aur(pkg):
 
 class BasicSteps:
     @classmethod
+    def dux_files(cls):
+        ok = TaskView.run("基础初始化 · dux-files 文件管理器 / Dux Files", [
+            ("安装 dux-files-bin（AUR，Wayland 文件管理器）/ install dux-files-bin",
+             lambda: _aur("dux-files-bin")),
+        ])
+        Status.set("✅ dux-files-bin 已安装 / installed" if ok
+                   else "❌ dux-files-bin 安装失败 / failed")
+        return ok
+
+    @classmethod
     def extensions(cls):
         def default_fm():
             rc, out = Shell.capture_all(
@@ -80,8 +90,6 @@ class BasicSteps:
             return True
 
         ok = TaskView.run("基础初始化 · 系统拓展组件 / System Extensions", [
-            ("安装 dux-files-bin（AUR，Wayland 文件管理器）/ install file manager",
-             lambda: _aur("dux-files-bin")),
             ("安装 fastfetch / fcitx5 / fuse2 / vim / firefox / udisks2",
              lambda: Shell.pacman("fastfetch fcitx5-im fcitx5-rime fuse2 vim firefox "
                                   "udisks2")),
