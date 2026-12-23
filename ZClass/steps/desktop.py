@@ -32,6 +32,13 @@ def _is_mandara_line(line):
             or (s.startswith("spawn-at-startup") and "mandara" in s))
 
 
+def _is_noctalia_line(line):
+    s = line.strip()
+    if not s or s.startswith("//"):
+        return False
+    return s.startswith("spawn-at-startup") and "noctalia" in s
+
+
 def _strip_niri_lines(predicate):
     if not os.path.isfile(NIRI_CONF):
         return False
@@ -65,6 +72,20 @@ def _disable_dms_niri():
 
 def _disable_mandara_niri():
     return _strip_niri_lines(_is_mandara_line)
+
+
+def _disable_noctalia_niri():
+    return _strip_niri_lines(_is_noctalia_line)
+
+
+def _ensure_niri_line(line):
+    os.makedirs(os.path.dirname(NIRI_CONF), exist_ok=True)
+    text = Shell.read_file(NIRI_CONF)
+    if any(existing.strip() == line for existing in text.splitlines()):
+        return False
+    prefix = "\n" if text and not text.endswith("\n") else ""
+    Shell.write_file(NIRI_CONF, f"{prefix}{line}\n", append=True)
+    return True
 
 
 def _detect_compositor():
@@ -138,6 +159,7 @@ class DesktopSteps:
 
         def disable_mandara():
             _disable_mandara_niri()
+            _disable_noctalia_niri()
             return True
 
         def deploy_setup():
@@ -178,7 +200,7 @@ class DesktopSteps:
 
         ok = TaskView.run("Shell 安装 · Dux Shell / Dux Shell", [
             ("安装 Dux Shell + matugen / install packages", install_packages),
-            ("禁用 Mandara 的 niri 集成 / disable Mandara config", disable_mandara),
+            ("禁用 Mandara/Noctalia 的 niri 集成 / disable other shells", disable_mandara),
             ("执行 dms setup headless / deploy configs", deploy_setup),
             ("校验 niri 自启动 / verify autostart", verify_autostart),
         ])
@@ -209,6 +231,7 @@ class DesktopSteps:
 
         def disable_dms():
             _disable_dms_niri()
+            _disable_noctalia_niri()
             return True
 
         def run_setup():
@@ -230,7 +253,7 @@ class DesktopSteps:
         ok = TaskView.run("Shell 安装 · Mandara Shell / Mandara Shell", [
             ("检查 yay / check yay", check_yay),
             ("安装 mandara-bin / install package", install_package),
-            ("禁用 DMS 的 niri 集成和自启动 / disable DMS integration", disable_dms),
+            ("禁用 DMS/Noctalia 的 niri 集成和自启动 / disable other shells", disable_dms),
             ("执行 mandara setup --autostart / run setup", run_setup),
         ])
         if ok:
@@ -238,4 +261,38 @@ class DesktopSteps:
                        "installed and configured — re-login to switch")
         else:
             Status.set("❌ Mandara Shell 安装/配置失败 / failed")
+        return ok
+
+    @staticmethod
+    def install_noctalia():
+        def install_packages():
+            ok, out = Shell.pacman("noctalia")
+            if not ok:
+                return False, Shell.brief(out) or "package installation failed"
+            return True
+
+        def disable_other_shells():
+            _disable_dms_niri()
+            _disable_mandara_niri()
+            return True
+
+        def enable_autostart():
+            if not Shell.which("noctalia"):
+                return False, "noctalia command not found"
+            _ensure_niri_line('spawn-at-startup "noctalia"')
+            conf = Shell.read_file(NIRI_CONF)
+            if 'spawn-at-startup "noctalia"' not in conf:
+                return False, "noctalia autostart entry not found in niri config"
+            return True
+
+        ok = TaskView.run("Shell 安装 · Noctalia Shell / Noctalia Shell", [
+            ("安装 noctalia / install noctalia", install_packages),
+            ("禁用 DMS/Mandara 的 niri 集成 / disable other shells", disable_other_shells),
+            ("配置 niri 自启动 / configure autostart", enable_autostart),
+        ])
+        if ok:
+            Status.set("✅ Noctalia Shell 已安装并配置，重新登录后切换生效 / "
+                       "installed and configured — re-login to switch")
+        else:
+            Status.set("❌ Noctalia Shell 安装/配置失败 / failed")
         return ok

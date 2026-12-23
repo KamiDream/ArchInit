@@ -29,11 +29,13 @@ class Catalog:
             Category("Shell 安装 / Shell Install", [
                 Step("安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay",
                      DesktopSteps.register_dms),
+                Step("安装 Noctalia Shell（pacman）/ Install Noctalia Shell via pacman",
+                     DesktopSteps.install_noctalia),
                 Step("安装 Mandara Shell（尝鲜，需要 yay）/ Install Mandara Shell (experimental, requires yay)",
                      DesktopSteps.install_mandara),
             ], warning=[
-                "⚠️ Dux Shell 与 Mandara Shell 可相互切换；切换会禁用另一个并调整/覆盖配置",
-                "⚠️ Dux Shell and Mandara Shell can be switched; switching disables the other and adjusts/overwrites configs",
+                "⚠️ Dux Shell / Noctalia Shell / Mandara Shell 可相互切换；切换会禁用其他 Shell 并调整/覆盖配置",
+                "⚠️ Dux Shell / Noctalia Shell / Mandara Shell can be switched; switching disables the other shells and adjusts/overwrites configs",
                 "⚠️ Mandara Shell 为尝鲜功能，可能有兼容问题 / Mandara Shell is experimental — use at your own risk",
             ]),
             Category("KVM 安装 / KVM Install", [
