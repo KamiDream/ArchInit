@@ -88,6 +88,8 @@ class App:
             return 1
 
         threading.Thread(target=self._keepalive, daemon=True).start()
+        # 恢复快照可能把快照里的 pacman db.lck 带回来；无 pacman 运行时自动清理
+        Shell.clear_stale_pacman_lock()
 
         # 从 sudo 提示回到界面后恢复终端状态
         try:

@@ -369,8 +369,13 @@ class PatchSteps:
                     return False, Shell.brief(out)
                 return True
 
+            def clear_restored_lock():
+                Shell.clear_stale_pacman_lock()
+                return True
+
             ok = TaskView.run("辅助工具 · Timeshift 恢复快照 / Restore Snapshot", [
                 (f"恢复快照 {snap_name} / restore snapshot", restore_snapshot),
+                ("清理恢复带回的 pacman 锁 / clear restored pacman lock", clear_restored_lock),
             ])
             Status.set("✅ 快照恢复完成，建议立即重启 / restored — reboot recommended" if ok
                        else "❌ 快照恢复失败 / restore failed")

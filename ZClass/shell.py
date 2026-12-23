@@ -166,6 +166,7 @@ class Shell:
         AUR 助手内部会再调 sudo；如果外面套了 pty，sudo 就落在新 tty 的票据上
         而要密码。保持无 tty 才能复用启动时建立的那张票据。
         """
+        cls.clear_stale_pacman_lock()
         hook = cls.progress_hook
         if hook is not None:
             return cls._stream_pipe(cmd, hook)
@@ -287,8 +288,30 @@ class Shell:
         return rc == 0, out
 
     @classmethod
+    def clear_stale_pacman_lock(cls):
+        """清理无人持有的 /var/lib/pacman/db.lck。
+
+        Timeshift 快照是在 pacman PreTransaction 阶段创建的，快照里必然带着
+        当时 pacman 的 db.lck；恢复快照后该锁文件会被带回来，导致下一次
+        pacman 报“无法锁定数据库”。只有确认没有 pacman/yay/paru 进程运行时
+        才删除，避免误伤正在进行的安装。
+        """
+        lock = "/var/lib/pacman/db.lck"
+        if not cls.ok(f"test -e {shlex.quote(lock)}"):
+            return False
+        if cls.ok("pgrep -x pacman >/dev/null 2>&1 || "
+                  "pgrep -x yay >/dev/null 2>&1 || "
+                  "pgrep -x paru >/dev/null 2>&1"):
+            return False
+        if cls.which("fuser") and cls.ok(f"fuser {shlex.quote(lock)} >/dev/null 2>&1"):
+            return False
+        ok, _ = cls.sudo(f"rm -f {shlex.quote(lock)}")
+        return ok
+
+    @classmethod
     def pacman(cls, pkgs, action="-S --needed --noconfirm"):
         """pacman 操作（静默），返回 (ok, 输出)。"""
+        cls.clear_stale_pacman_lock()
         return cls.sudo(f"pacman {action} {pkgs}")
 
     @staticmethod
