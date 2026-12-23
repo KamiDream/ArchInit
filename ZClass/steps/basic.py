@@ -97,9 +97,8 @@ class BasicSteps:
             ("安装自动挂载 udiskie + gvfs 并启用服务 / auto-mounter", setup_udiskie),
             ("启用中文 locale（zh_CN.UTF-8）/ enable locale", set_locale),
             ("安装中文字体与 Nerd 字体 / CJK + Nerd fonts",
-             lambda: Shell.pacman("wqy-microhei wqy-microhei-lite wqy-bitmapfont wqy-zenhei "
-                                  "ttf-arphic-ukai ttf-arphic-uming noto-fonts-cjk "
-                                  "ttf-jetbrains-mono-nerd noto-fonts-emoji ttf-fira-code "
+             lambda: Shell.pacman("wqy-microhei noto-fonts-cjk "
+                                  "ttf-jetbrains-mono-nerd noto-fonts-emoji "
                                   "inter-font")),
             ("配置 XDG 用户目录为英文名 / English XDG dirs", xdg_dirs),
         ])
