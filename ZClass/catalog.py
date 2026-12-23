@@ -16,11 +16,13 @@ class Catalog:
     def build():
         return [
             Category("桌面安装 / Desktop Install", [
+                Step("niri 核心组件 / Niri Core Components", DesktopSteps.core),
+            ]),
+            Category("Shell 安装 / Shell Install", [
                 Step("安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay",
                      DesktopSteps.register_dms),
             ]),
             Category("基础初始化 / Basic Initialization", [
-                Step("niri 核心组件 / Niri Core Components", BasicSteps.core),
                 Step("AUR 助手 / AUR Helper (yay / paru)", BasicSteps.aur),
                 Step("系统拓展组件 / System Extensions", BasicSteps.extensions),
                 Step("Kitty 字体 / Kitty Font", BasicSteps.kitty_font),
