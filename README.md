@@ -55,11 +55,11 @@ python3 archinit.py
 > 步骤的运行提示/错误/结果都显示在界面内（任务面板、选择器顶部的黄色提示行、主界面底部的状态行），不会直接刷到终端上；底部状态行按任意键消失。
 > Step hints, errors and results are shown **inside the UI** (task panel, yellow notice line in the picker, status line at the bottom) instead of being printed to the terminal; any key dismisses the status line.
 >
-> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（Dux Shell 注册脚本）会临时把终端交还给它，结束后自动回到面板；Dux Shell 的安装脚本会跑在**独立 pty** 里（自带控制终端，并把键盘/输出转发过来），避免脚本 `open("/dev/tty")` 报“无法打开新 tty”。
-> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the Dux Shell installer) hand the terminal back temporarily; the Dux Shell installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
+> 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（如 UU 加速器安装脚本）会临时把终端交还给它，结束后自动回到面板。
+> Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (such as the UU Accelerator installer) hand the terminal back temporarily.
 >
 > 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
-> - **🖥️ 桌面安装 / Desktop Install**：安装 Dux Shell（原 DMS）或 Mandara Shell（二选一；Mandara 需要 yay）
+> - **🖥️ 桌面安装 / Desktop Install**：安装 Dux Shell（原 DMS，pacman/yay）
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
@@ -70,7 +70,7 @@ python3 archinit.py
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
 > Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
-> - **Desktop Install**: Install Dux Shell (formerly DMS) or Mandara Shell (choose one; Mandara requires yay)
+> - **Desktop Install**: Install Dux Shell (formerly DMS) via pacman/yay
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
@@ -82,9 +82,6 @@ python3 archinit.py
 >
 > 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「辅助工具」「编程初始化」「更新 ArchInit」。
 > Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Auxiliary Tools / Coding Setup / Update ArchInit.
->
-> 如果「桌面安装」选择 Mandara Shell，需要 `yay`，请先执行「基础初始化 → AUR 助手」安装 yay，再回到桌面安装。
-> If you choose Mandara Shell in Desktop Install, install `yay` first via Basic Initialization → AUR Helper, then come back to Desktop Install.
 
 ---
 
@@ -93,23 +90,14 @@ python3 archinit.py
 > 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
 > Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
 >
-> ⚠️ **桌面 Shell 只需要选择安装一个 / Install only one desktop shell**：Dux Shell（原 DMS）或 Mandara Shell 二选一，不要同时安装。
-> ⚠️ **Choose either Dux Shell (formerly DMS) or Mandara Shell — do not install both.**
->
-> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。Dux Shell 脚本跑在独立 pty 里，保证 `open("/dev/tty")` 与安装器的交互菜单可用；Mandara Shell 通过 `yay` 安装（需要先安装 yay）。
-> This category **prints straight to the terminal** (no task panel): Dux Shell's installer runs in a dedicated pty so `open("/dev/tty")` and the interactive installer menu work; Mandara Shell is installed via `yay` (requires yay).
+> 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
+> This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
 
-#### Step 1: 安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS)
-
-| 操作 / Action                          | 说明 / Description                                                                                                                                                             |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 🔗 安装 Dux Shell / Install Dux Shell | 通过官方脚本安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS) via the official script：`curl -fsSL https://install.duxlabs.dev \| sh`                                              |
-
-#### Step 2: 安装 Mandara Shell（需要 yay）/ Install Mandara Shell (requires yay)
+#### Step 1: 安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`（AUR 二进制包）。安装后首次使用需运行 `mandara setup` 接入合成器；与 Dux Shell 二选一，不要同时安装 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`. Run `mandara setup` after installation to connect it to your compositor. Choose it **or** Dux Shell, not both |
+| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装后如需生成合成器配置，请运行 `dms setup` / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; run `dms setup` afterwards to deploy compositor configs |
 
 ---
 

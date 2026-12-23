@@ -1,38 +1,34 @@
 """分类：桌面安装 / Desktop Install。
 
 本分类按“直接输出到终端”的方式执行（不使用任务面板），
-命令的进度与输出都留在终端上，方便看清安装脚本在做什么。
+命令的进度与输出都留在终端上，方便确认安装过程。
 """
 from ..shell import Shell
 from ..style import Style
 
-MANDARA_AUR_PKG = "mandara-bin"
+DMS_PACKAGE = "dux-shell"
 
 
 class DesktopSteps:
     @staticmethod
     def register_dms():
-        print(">>> Registering Dux Shell as a user service dependency of Niri...")
-        print("    Running the official installer (needs a real tty)...")
-        ok = Shell.run_in_tty("curl -fsSL https://install.duxlabs.dev | sh")
-        if not ok:
-            print(Style.yellow("    ⚠️  安装脚本未成功完成 / the installer did not finish"))
-        return ok
-
-    @staticmethod
-    def install_mandara():
-        if not Shell.which("yay"):
+        print(f">>> Installing Dux Shell (DMS) via package manager: {DMS_PACKAGE}")
+        if Shell.ok(f"pacman -Si {DMS_PACKAGE} >/dev/null 2>&1"):
+            print(f"    pacman -S --needed --noconfirm {DMS_PACKAGE}")
+            ok, out = Shell.pacman(DMS_PACKAGE)
+        elif Shell.which("yay"):
+            print("    dux-shell not found in repos; trying AUR dux-shell-git via yay...")
+            ok, out = Shell.quiet_user("yay -S --needed --noconfirm dux-shell-git")
+        else:
             print(Style.yellow(
-                "    ⚠️  需要先安装 yay（基础初始化 → AUR 助手）/ "
-                "yay is required — install it via Basic Initialization → AUR Helper first"))
+                f"    ⚠️  仓库中未找到 {DMS_PACKAGE}，且未安装 yay / "
+                f"{DMS_PACKAGE} not found in repos and yay is unavailable"))
             return False
-        print(f">>> Installing Mandara Shell ({MANDARA_AUR_PKG}) via yay...")
-        ok, out = Shell.quiet_user(f"yay -S --needed --noconfirm {MANDARA_AUR_PKG}")
         if out:
             print(out)
         if not ok:
-            print(Style.yellow("    ⚠️  Mandara Shell 安装失败 / installation failed"))
+            print(Style.yellow("    ⚠️  Dux Shell 安装失败 / installation failed"))
             return False
-        print("    ✅ Mandara Shell 已安装；首次使用请运行 `mandara setup` 接入合成器 / "
-              "run `mandara setup` to connect it to your compositor")
+        print("    ✅ Dux Shell 已安装；如需生成 niri 等合成器配置请运行 `dms setup` / "
+              "run `dms setup` to deploy compositor configs")
         return True
