@@ -59,7 +59,7 @@ python3 archinit.py
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the Dux Shell installer) hand the terminal back temporarily; the Dux Shell installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
 >
 > 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
-> - **🖥️ 桌面安装 / Desktop Install**：安装 Dux Shell（原 DMS）或 Mandara Shell（二选一）
+> - **🖥️ 桌面安装 / Desktop Install**：安装 Dux Shell（原 DMS）或 Mandara Shell（二选一；Mandara 需要 yay）
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
@@ -70,7 +70,7 @@ python3 archinit.py
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
 > Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
-> - **Desktop Install**: Install Dux Shell (formerly DMS) or Mandara Shell (choose one)
+> - **Desktop Install**: Install Dux Shell (formerly DMS) or Mandara Shell (choose one; Mandara requires yay)
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
@@ -82,6 +82,9 @@ python3 archinit.py
 >
 > 建议顺序：先「桌面安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「辅助工具」「编程初始化」「更新 ArchInit」。
 > Suggested order: Desktop Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Auxiliary Tools / Coding Setup / Update ArchInit.
+>
+> 如果「桌面安装」选择 Mandara Shell，需要 `yay`，请先执行「基础初始化 → AUR 助手」安装 yay，再回到桌面安装。
+> If you choose Mandara Shell in Desktop Install, install `yay` first via Basic Initialization → AUR Helper, then come back to Desktop Install.
 
 ---
 
@@ -93,8 +96,8 @@ python3 archinit.py
 > ⚠️ **桌面 Shell 只需要选择安装一个 / Install only one desktop shell**：Dux Shell（原 DMS）或 Mandara Shell 二选一，不要同时安装。
 > ⚠️ **Choose either Dux Shell (formerly DMS) or Mandara Shell — do not install both.**
 >
-> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。两个安装脚本都跑在独立 pty 里，保证 `open("/dev/tty")` 与安装器的交互菜单可用。
-> This category **prints straight to the terminal** (no task panel): the installer's own progress and prompts stay on screen. Both installer scripts run in a dedicated pty so `open("/dev/tty")` and the interactive installer menu work.
+> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。Dux Shell 脚本跑在独立 pty 里，保证 `open("/dev/tty")` 与安装器的交互菜单可用；Mandara Shell 通过 `yay` 安装（需要先安装 yay）。
+> This category **prints straight to the terminal** (no task panel): Dux Shell's installer runs in a dedicated pty so `open("/dev/tty")` and the interactive installer menu work; Mandara Shell is installed via `yay` (requires yay).
 
 #### Step 1: 安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS)
 
@@ -102,11 +105,11 @@ python3 archinit.py
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 🔗 安装 Dux Shell / Install Dux Shell | 通过官方脚本安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS) via the official script：`curl -fsSL https://install.duxlabs.dev \| sh`                                              |
 
-#### Step 2: 安装 Mandara Shell / Install Mandara Shell
+#### Step 2: 安装 Mandara Shell（需要 yay）/ Install Mandara Shell (requires yay)
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 🔗 安装 Mandara Shell / Install Mandara Shell | 通过官方脚本安装 Mandara Shell（Rust / GPUI 桌面 shell）：`sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh`。安装器是箭头菜单交互式，会配置合成器集成，默认还会配置 `skwir` 作为文件管理器；与 Dux Shell 二选一，不要同时安装 / Install Mandara Shell via the official installer (interactive arrow-key setup menu; connects it to your compositor and sets up `skwir` as the Files app by default); choose it **or** Dux Shell, not both |
+| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`（AUR 二进制包）。安装后首次使用需运行 `mandara setup` 接入合成器；与 Dux Shell 二选一，不要同时安装 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`. Run `mandara setup` after installation to connect it to your compositor. Choose it **or** Dux Shell, not both |
 
 ---
 

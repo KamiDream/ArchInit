@@ -18,10 +18,12 @@ class Catalog:
             Category("桌面安装 / Desktop Install", [
                 Step("安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS)",
                      DesktopSteps.register_dms),
-                Step("安装 Mandara Shell / Install Mandara Shell", DesktopSteps.install_mandara),
+                Step("安装 Mandara Shell（需要 yay）/ Install Mandara Shell (requires yay)",
+                     DesktopSteps.install_mandara),
             ], warning=[
                 "⚠️ 桌面 Shell 只需要选择安装一个（Dux Shell 或 Mandara Shell）",
                 "⚠️ Install only one desktop shell (Dux Shell or Mandara Shell)",
+                "⚠️ Mandara Shell 需要先安装 yay / Mandara Shell requires yay",
             ]),
             Category("基础初始化 / Basic Initialization", [
                 Step("niri 核心组件 / Niri Core Components", BasicSteps.core),

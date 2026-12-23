@@ -6,7 +6,7 @@
 from ..shell import Shell
 from ..style import Style
 
-MANDARA_INSTALL_CMD = r"""sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh"""
+MANDARA_AUR_PKG = "mandara-bin"
 
 
 class DesktopSteps:
@@ -21,9 +21,18 @@ class DesktopSteps:
 
     @staticmethod
     def install_mandara():
-        print(">>> Installing Mandara Shell via the official installer...")
-        print("    Running the official installer (needs a real tty)...")
-        ok = Shell.run_in_tty(MANDARA_INSTALL_CMD)
+        if not Shell.which("yay"):
+            print(Style.yellow(
+                "    ⚠️  需要先安装 yay（基础初始化 → AUR 助手）/ "
+                "yay is required — install it via Basic Initialization → AUR Helper first"))
+            return False
+        print(f">>> Installing Mandara Shell ({MANDARA_AUR_PKG}) via yay...")
+        ok, out = Shell.quiet_user(f"yay -S --needed --noconfirm {MANDARA_AUR_PKG}")
+        if out:
+            print(out)
         if not ok:
-            print(Style.yellow("    ⚠️  Mandara 安装脚本未成功完成 / the installer did not finish"))
-        return ok
+            print(Style.yellow("    ⚠️  Mandara Shell 安装失败 / installation failed"))
+            return False
+        print("    ✅ Mandara Shell 已安装；首次使用请运行 `mandara setup` 接入合成器 / "
+              "run `mandara setup` to connect it to your compositor")
+        return True
