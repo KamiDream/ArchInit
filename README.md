@@ -59,7 +59,7 @@ python3 archinit.py
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (the Dux Shell installer) hand the terminal back temporarily; the Dux Shell installer runs inside a **dedicated pty** (own controlling terminal, with your keyboard and its output forwarded), so its `open("/dev/tty")` never fails with "unable to open new tty".
 >
 > 九大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
-> - **🖥️ 桌面安装 / Desktop Install**：注册 Dux Shell 服务
+> - **🖥️ 桌面安装 / Desktop Install**：安装 Dux Shell（原 DMS）或 Mandara Shell（二选一）
 > - **🧱 基础初始化 / Basic Initialization**：niri 核心组件（含密钥库、xdg-desktop-portal-gnome）、AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
@@ -70,7 +70,7 @@ python3 archinit.py
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
 > Nine categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
-> - **Desktop Install**: Register Dux Shell service
+> - **Desktop Install**: Install Dux Shell (formerly DMS) or Mandara Shell (choose one)
 > - **Basic Initialization**: Niri core components (incl. keyring, xdg-desktop-portal-gnome), AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
@@ -90,14 +90,23 @@ python3 archinit.py
 > 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
 > Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
 >
-> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。Dux Shell 脚本仍跑在独立 pty 里，保证 `open("/dev/tty")` 可用。
-> This category **prints straight to the terminal** (no task panel): the installer's own progress and prompts stay on screen. The Dux Shell script still runs in a dedicated pty so `open("/dev/tty")` works.
+> ⚠️ **桌面 Shell 只需要选择安装一个 / Install only one desktop shell**：Dux Shell（原 DMS）或 Mandara Shell 二选一，不要同时安装。
+> ⚠️ **Choose either Dux Shell (formerly DMS) or Mandara Shell — do not install both.**
+>
+> 本分类**直接输出到终端**（不走任务面板）：安装脚本的进度、提示与输出都留在终端上，方便确认它到底在做什么。两个安装脚本都跑在独立 pty 里，保证 `open("/dev/tty")` 与安装器的交互菜单可用。
+> This category **prints straight to the terminal** (no task panel): the installer's own progress and prompts stay on screen. Both installer scripts run in a dedicated pty so `open("/dev/tty")` and the interactive installer menu work.
 
-#### Step 1: 注册 Dux Shell 服务 / Register Dux Shell Service
+#### Step 1: 安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS)
 
 | 操作 / Action                          | 说明 / Description                                                                                                                                                             |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 🔗 安装 Dux Shell / Install Dux Shell | 通过官方脚本安装 Dux Shell（原 DMS）/ Install Dux Shell (formerly DMS) via the official script：`curl -fsSL https://install.duxlabs.dev \| sh`                                              |
+
+#### Step 2: 安装 Mandara Shell / Install Mandara Shell
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔗 安装 Mandara Shell / Install Mandara Shell | 通过官方脚本安装 Mandara Shell（Rust / GPUI 桌面 shell）：`sh -c 'f=$(mktemp) && trap "rm -f -- \"\$f\"" 0 && curl --proto =https -fL https://thehamdiz.github.io/mandara/install.sh -o "$f" && sh "$f" "$@"' sh`。安装器是箭头菜单交互式，会配置合成器集成，默认还会配置 `skwir` 作为文件管理器；与 Dux Shell 二选一，不要同时安装 / Install Mandara Shell via the official installer (interactive arrow-key setup menu; connects it to your compositor and sets up `skwir` as the Files app by default); choose it **or** Dux Shell, not both |
 
 ---
 
