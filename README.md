@@ -160,8 +160,8 @@ python3 archinit.py
 > 对应 `archinit.py` 主菜单「Shell 安装 / Shell Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
 > Maps to the "Shell Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
 >
-> 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
-> This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
+> 本分类的两个步骤都在**任务面板**里执行，进度与结果集中显示在 TUI 内（安装包通过 pacman/yay 进度行展示）。
+> Both steps in this category run inside the **task panel**, keeping progress and results in the TUI (package installation progress is shown via pacman/yay progress lines).
 >
 > ⚠️ **Dux Shell 与 Mandara Shell 可相互切换；重新执行对应步骤会禁用另一个 Shell 并调整/覆盖配置 / Dux Shell and Mandara Shell can be switched by re-running the other step, which disables the other shell and adjusts/overwrites configs.**
 >
@@ -178,7 +178,7 @@ python3 archinit.py
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`。安装完成后自动执行一次交互式 `mandara setup` 接入合成器。切换时会移除 niri 配置中的 `dms/` include 和 `dms.service` 自启动 wants，然后由 `mandara setup` 写入 Mandara include；重新登录后生效 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`, then automatically runs interactive `mandara setup`. When switching from Dux Shell, DMS `dms/` includes and `dms.service` autostart wants are removed before Mandara writes its include; re-login to apply |
+| 📦 通过 yay 安装 Mandara Shell / Install via yay | 需要先在「基础初始化 → AUR 助手」安装 `yay`；执行 `yay -S --needed --noconfirm mandara-bin`。安装完成后自动执行非交互的 `mandara setup --compositor <检测到的合成器> --autostart` 接入合成器。切换时会移除 niri 配置中的 `dms/` include 和 `dms.service` 自启动 wants，然后由 `mandara setup` 写入 Mandara include；重新登录后生效 / Requires `yay` (install it first via Basic Initialization → AUR Helper); runs `yay -S --needed --noconfirm mandara-bin`, then automatically runs non-interactive `mandara setup --compositor <detected> --autostart`. When switching from Dux Shell, DMS `dms/` includes and `dms.service` autostart wants are removed before Mandara writes its include; re-login to apply |
 
 ---
 
