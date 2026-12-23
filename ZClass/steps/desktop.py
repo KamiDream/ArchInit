@@ -190,6 +190,11 @@ def _dms_bind_target(shell, header, body):
     elif "dms" in body:
         return None
     else:
+        terminal = _preferred_terminal()
+        if terminal:
+            body = re.sub(
+                r'(spawn(?:-sh)?\s+)"(?:kitty|ghostty|alacritty)"',
+                lambda m: f'{m.group(1)}"{terminal}"', body)
         return body
 
     mapping = {
@@ -285,6 +290,13 @@ def _detect_compositor():
     return next(
         (name for cmd, name in (("niri", "niri"), ("Hyprland", "hyprland"),
                                 ("mango", "mango")) if Shell.which(cmd)),
+        "")
+
+
+def _preferred_terminal():
+    return next(
+        (name for name in ("kitty", "ghostty", "alacritty")
+         if Shell.which(name)),
         "")
 
 
