@@ -67,18 +67,37 @@ class DesktopSteps:
             print(Style.yellow("    ⚠️  Dux Shell 安装失败 / installation failed"))
             return False
         print("    ✅ Dux Shell 已安装 / installed")
-        if not any(Shell.which(c) for c in ("niri", "Hyprland", "mango")):
+        compositor = next(
+            (name for cmd, name in (("niri", "niri"), ("Hyprland", "hyprland"),
+                                    ("mango", "mango")) if Shell.which(cmd)),
+            "")
+        if not compositor:
             print(Style.yellow(
                 "    ⚠️  未检测到受支持的合成器（niri / Hyprland / mango），已跳过 `dms setup`；"
                 "安装合成器后可手动运行 `dms setup` / "
                 "skipped dms setup — install a supported compositor first, then run `dms setup`"))
             return True
-        print(">>> Running `dms setup` (interactive config deployment)...")
-        setup_ok = Shell.run_in_tty("dms setup")
+        terminal = next(
+            (t for t in ("kitty", "ghostty", "alacritty") if Shell.which(t)), "")
+        setup_cmd = f"dms setup headless --compositor {compositor} --skip-existing"
+        if terminal:
+            setup_cmd += f" --terminal {terminal}"
+        print(f">>> Running `{setup_cmd}` ...")
+        setup_ok = Shell.run_in_tty(setup_cmd)
         if not setup_ok:
             print(Style.yellow(
-                "    ⚠️  `dms setup` 未完成；可稍后手动运行 `dms setup` / "
+                "    ⚠️  `dms setup headless` 未完成；可稍后手动运行 `dms setup` / "
                 "setup did not finish — run `dms setup` manually later"))
             return False
-        print("    ✅ Dux Shell 已安装并完成 `dms setup` / installed and configured")
+        if compositor == "niri":
+            conf = Shell.read_file(os.path.join(HOME, ".config/niri/config.kdl"))
+            wants = os.path.join(
+                HOME, ".config/systemd/user/niri.service.wants/dms.service")
+            if 'spawn-at-startup "dms"' not in conf and not os.path.lexists(wants):
+                print(Style.yellow(
+                    "    ⚠️  未找到 DMS 随 niri 启动的配置（systemd wants 或 spawn-at-startup）；"
+                    "请检查 `systemctl --user status dms.service` / "
+                    "DMS autostart entry not found — check dms.service"))
+                return False
+        print("    ✅ Dux Shell 已安装并完成 `dms setup headless` / installed and configured")
         return True

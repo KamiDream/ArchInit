@@ -163,14 +163,14 @@ python3 archinit.py
 > 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
 > This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
 >
-> 如需安装后自动执行 `dms setup`，请先确保已安装受支持的合成器（可先运行「桌面安装 → niri 核心组件」安装 niri，再回到本分类）。
-> To let `dms setup` run automatically after installation, make sure a supported compositor is installed first (e.g. run Desktop Install → Niri Core Components to install niri, then come back to Shell Install).
+> 如需安装后自动执行 `dms setup headless`，请先确保已安装受支持的合成器（可先运行「桌面安装 → niri 核心组件」安装 niri，再回到本分类）。
+> To let `dms setup headless` run automatically after installation, make sure a supported compositor is installed first (e.g. run Desktop Install → Niri Core Components to install niri, then come back to Shell Install).
 
 #### Step 1: 安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行一次交互式 `dms setup`；若尚未安装合成器则跳过并提示手动执行 / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; after installation, `dms setup` runs interactively once if niri / Hyprland / mango is detected, otherwise it is skipped with a hint to run it manually after installing a compositor |
+| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行非交互的 `dms setup headless --compositor <检测到的合成器> --skip-existing`（检测到 kitty/ghostty/alacritty 时附带 `--terminal`）；若尚未安装合成器则跳过并提示手动执行。若使用 niri，还会检查 `dms.service` 是否已通过 systemd wants 或 `spawn-at-startup` 随 niri 启动 / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; after installation, a non-interactive `dms setup headless --compositor <detected> --skip-existing` (with `--terminal` when kitty/ghostty/alacritty is detected) runs automatically if niri / Hyprland / mango is detected, otherwise it is skipped with a hint. For niri it also checks that `dms.service` will start with the session via systemd wants or `spawn-at-startup` |
 
 ---
 
