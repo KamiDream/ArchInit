@@ -59,9 +59,9 @@ python3 archinit.py
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (such as the UU Accelerator installer) hand the terminal back temporarily.
 >
 > 十大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
+> - **🧱 基础初始化 / Basic Initialization**：AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **🖥️ 桌面安装 / Desktop Install**：niri 核心组件（含 niri 合成器、密钥库、xdg-desktop-portal-gnome）
 > - **🐚 Shell 安装 / Shell Install**：安装 Dux Shell（原 DMS，pacman/yay；安装后自动执行 `dms setup`）
-> - **🧱 基础初始化 / Basic Initialization**：AUR 助手、系统拓展组件（含 dux-files-bin）、Kitty 字体、NTFS 增强工具、雾凇拼音
 > - **💻 KVM 安装 / KVM Install**：KVM 虚拟化
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
@@ -71,9 +71,9 @@ python3 archinit.py
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
 > Ten categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
+> - **Basic Initialization**: AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **Desktop Install**: Niri core components (incl. niri compositor, keyring, xdg-desktop-portal-gnome)
 > - **Shell Install**: Install Dux Shell (formerly DMS) via pacman/yay (auto-runs `dms setup` after installation)
-> - **Basic Initialization**: AUR helper, system extensions (incl. dux-files-bin), Kitty font, NTFS tools, Rime-ice
 > - **KVM Install**: KVM virtualization
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
@@ -82,43 +82,8 @@ python3 archinit.py
 > - **Coding Setup**: Initialize Git (user name, email, SSH key), serial port access (uucp group), STM32CubeMX AWT fix, ST-LINK probe access (udev), PlatformIO udev rules (incl. Pico)
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
-> 建议顺序：先「桌面安装」→「Shell 安装」→「基础初始化」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「辅助工具」「编程初始化」「更新 ArchInit」。
-> Suggested order: Desktop Install → Shell Install → Basic Initialization → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Auxiliary Tools / Coding Setup / Update ArchInit.
-
----
-
-### 🖥️ 桌面安装 / Desktop Install
-
-> 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
-> Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
-
-#### Step 1: niri 核心组件 / Niri Core Components
-
-| 操作 / Action                        | 说明 / Description                                                              |
-| ------------------------------------ | ------------------------------------------------------------------------------- |
-| 📦 安装核心组件 / Install core packages | `niri`（Wayland 合成器 / Wayland compositor）、`kimageformats`（KDE 图像格式插件 / KDE image format plugins）、`power-profiles-daemon`（电源管理 / power management）、`cava`（终端音频可视化 / audio visualizer） |
-| 🖼️ 安装 xdg-desktop-portal-gnome | `xdg-desktop-portal-gnome`（niri 下 GTK/GNOME 应用的桌面门户后端：文件选择器、截图、全局搜索等 / desktop portal backend for GTK/GNOME apps under niri） |
-| 🙈 隐藏 Nautilus 启动菜单入口 / Hide Nautilus from launcher | `xdg-desktop-portal-gnome` 依赖 `nautilus`，会多出一个「Files」启动器入口；不能卸载该包，写用户级 `~/.local/share/applications/org.gnome.Nautilus.desktop`（`NoDisplay=true`）在启动菜单中隐藏它 / `xdg-desktop-portal-gnome` depends on `nautilus`, which adds a "Files" launcher entry; the package can't be removed, so a user-level `~/.local/share/applications/org.gnome.Nautilus.desktop` (`NoDisplay=true`) hides it from menus |
-| 🔐 安装密钥库 / Install keyring packages | `gnome-keyring`、`libsecret`、`seahorse`（密钥环守护进程、Secret Service API 库、图形化管理工具；重新登录后 `gnome-keyring-daemon` 自动启动 / keyring daemon, Secret Service API library, GUI manager; starts on next login） |
-
----
-
-### 🐚 Shell 安装 / Shell Install
-
-> 对应 `archinit.py` 主菜单「Shell 安装 / Shell Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
-> Maps to the "Shell Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
->
-> 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
-> This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
->
-> 如需安装后自动执行 `dms setup`，请先确保已安装受支持的合成器（可先运行「桌面安装 → niri 核心组件」安装 niri，再回到本分类）。
-> To let `dms setup` run automatically after installation, make sure a supported compositor is installed first (e.g. run Desktop Install → Niri Core Components to install niri, then come back to Shell Install).
-
-#### Step 1: 安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay
-
-| 操作 / Action | 说明 / Description |
-| --- | --- |
-| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行一次交互式 `dms setup`；若尚未安装合成器则跳过并提示手动执行 / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; after installation, `dms setup` runs interactively once if niri / Hyprland / mango is detected, otherwise it is skipped with a hint to run it manually after installing a compositor |
+> 建议顺序：先「基础初始化」→「桌面安装」→「Shell 安装」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「辅助工具」「编程初始化」「更新 ArchInit」。
+> Suggested order: Basic Initialization → Desktop Install → Shell Install → Login Manager → optional KVM / GPU Drivers / Terminal Beautification → optional Auxiliary Tools / Coding Setup / Update ArchInit.
 
 ---
 
@@ -171,6 +136,41 @@ python3 archinit.py
 | ------------------------------------- | ------------------ |
 | 🀄 安装雾凇拼音 / Install Rime-ice       | 通过 `yay -S rime-ice-pinyin-git` 安装雾凇拼音输入法词库 / Install Rime-ice input method dictionary |
 | 📋 复制 Fcitx5 配置 / Copy Fcitx5 config | 将 [`fcitx5/default.custom.yaml`](fcitx5/default.custom.yaml) 复制到 `~/.local/share/fcitx5/rime/default.custom.yaml` / Copy Fcitx5 Rime-ice config |
+
+---
+
+### 🖥️ 桌面安装 / Desktop Install
+
+> 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
+> Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
+
+#### Step 1: niri 核心组件 / Niri Core Components
+
+| 操作 / Action                        | 说明 / Description                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------- |
+| 📦 安装核心组件 / Install core packages | `niri`（Wayland 合成器 / Wayland compositor）、`kimageformats`（KDE 图像格式插件 / KDE image format plugins）、`power-profiles-daemon`（电源管理 / power management）、`cava`（终端音频可视化 / audio visualizer） |
+| 🖼️ 安装 xdg-desktop-portal-gnome | `xdg-desktop-portal-gnome`（niri 下 GTK/GNOME 应用的桌面门户后端：文件选择器、截图、全局搜索等 / desktop portal backend for GTK/GNOME apps under niri） |
+| 🙈 隐藏 Nautilus 启动菜单入口 / Hide Nautilus from launcher | `xdg-desktop-portal-gnome` 依赖 `nautilus`，会多出一个「Files」启动器入口；不能卸载该包，写用户级 `~/.local/share/applications/org.gnome.Nautilus.desktop`（`NoDisplay=true`）在启动菜单中隐藏它 / `xdg-desktop-portal-gnome` depends on `nautilus`, which adds a "Files" launcher entry; the package can't be removed, so a user-level `~/.local/share/applications/org.gnome.Nautilus.desktop` (`NoDisplay=true`) hides it from menus |
+| 🔐 安装密钥库 / Install keyring packages | `gnome-keyring`、`libsecret`、`seahorse`（密钥环守护进程、Secret Service API 库、图形化管理工具；重新登录后 `gnome-keyring-daemon` 自动启动 / keyring daemon, Secret Service API library, GUI manager; starts on next login） |
+
+---
+
+### 🐚 Shell 安装 / Shell Install
+
+> 对应 `archinit.py` 主菜单「Shell 安装 / Shell Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
+> Maps to the "Shell Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
+>
+> 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
+> This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
+>
+> 如需安装后自动执行 `dms setup`，请先确保已安装受支持的合成器（可先运行「桌面安装 → niri 核心组件」安装 niri，再回到本分类）。
+> To let `dms setup` run automatically after installation, make sure a supported compositor is installed first (e.g. run Desktop Install → Niri Core Components to install niri, then come back to Shell Install).
+
+#### Step 1: 安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行一次交互式 `dms setup`；若尚未安装合成器则跳过并提示手动执行 / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; after installation, `dms setup` runs interactively once if niri / Hyprland / mango is detected, otherwise it is skipped with a hint to run it manually after installing a compositor |
 
 ---
 
