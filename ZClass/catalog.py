@@ -37,7 +37,7 @@ class Catalog:
                 "⚠️ Dux Shell / Noctalia Shell / Mandara Shell 可相互切换；切换会禁用其他 Shell 并调整/覆盖配置",
                 "⚠️ Dux Shell / Noctalia Shell / Mandara Shell can be switched; switching disables the other shells and adjusts/overwrites configs",
                 "⚠️ Mandara Shell 为尝鲜功能，可能有兼容问题 / Mandara Shell is experimental — use at your own risk",
-                "⌨️ 检测到 DMS 配置时沿用可映射的 DMS 快捷键，否则保留默认快捷键 / Reuse DMS keybinds when DMS config exists, otherwise keep defaults",
+                "⌨️ 检测到 DMS 配置时沿用可映射的 DMS 快捷键（跳过冲突键位），否则为已安装终端绑定 Mod+T/Mod+Return / Reuse DMS keybinds without conflicts when DMS config exists, otherwise bind Mod+T/Mod+Return to an installed terminal",
             ]),
             Category("KVM 安装 / KVM Install", [
                 Step("KVM 虚拟化 / KVM Virtualization", KvmSteps.install),

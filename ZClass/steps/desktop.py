@@ -100,6 +100,137 @@ def _remove_shell_binds():
     return changed
 
 
+def _normalize_chord(token):
+    """把 niri 键位规范成可比较的形式（忽略修饰键顺序与常见别名）。"""
+    parts = [p.strip() for p in token.split("+")]
+    if not parts or not parts[-1]:
+        return ""
+    key = parts[-1].lower()
+    key = {"esc": "escape", "enter": "return"}.get(key) or key
+    aliases = {
+        "mod": "super", "super": "super", "win": "super",
+        "mod4": "super", "logo": "super",
+        "ctrl": "ctrl", "control": "ctrl",
+        "alt": "alt", "mod1": "alt",
+        "shift": "shift", "hyper": "hyper", "mod3": "hyper",
+        "mod5": "mod5", "altgr": "mod5", "iso_level3_shift": "mod5",
+    }
+    mods = set()
+    for part in parts[:-1]:
+        if part:
+            mods.add(aliases.get(part.lower()) or part.lower())
+    order = ("super", "ctrl", "alt", "shift", "hyper", "mod5")
+    ordered = [m for m in order if m in mods] + sorted(mods - set(order))
+    return "+".join(ordered + [key])
+
+
+def _bind_chord_from_line(line):
+    s = line.strip()
+    if not s or s.startswith(("//", "/-")):
+        return ""
+    token = s.split()[0]
+    if "+" not in token and not token.startswith("XF86") and token != "Print":
+        return ""
+    if token[0] in "\"'/." or "=" in token:
+        return ""
+    return _normalize_chord(token)
+
+
+def _niri_include_target(path, line):
+    s = line.strip()
+    if not s.startswith("include") or s.startswith(("//", "/-")):
+        return None
+    if not re.match(r"^include\s", s):
+        return None
+    quoted = re.findall(r'"([^"]*)"', s)
+    if not quoted:
+        return None
+    target = os.path.expanduser(quoted[-1])
+    if not os.path.isabs(target):
+        target = os.path.join(os.path.dirname(path), target)
+    return os.path.normpath(target)
+
+
+def _read_bind_body(lines, start):
+    """从 bind 头部行开始读取其 { ... } 内容，返回 (body, next_index)。"""
+    first = lines[start]
+    body_parts = []
+    if "{" not in first:
+        return "", start + 1
+    after = first.split("{", 1)[1]
+    if "}" in after:
+        return after.split("}", 1)[0].strip(), start + 1
+    if after.strip():
+        body_parts.append(after)
+    i = start + 1
+    while i < len(lines) and "}" not in lines[i]:
+        body_parts.append(lines[i])
+        i += 1
+    if i < len(lines):
+        body_parts.append(lines[i].split("}", 1)[0])
+        i += 1
+    return " ".join(body_parts).strip(), i
+
+
+def _existing_niri_binds():
+    """按 niri 的 include 顺序收集现有键位及其最后一个动作体。"""
+    bodies = {}
+    seen = set()
+    archinit_real = os.path.realpath(ARCHINIT_BINDS)
+
+    def visit(path):
+        real = os.path.realpath(path)
+        if real in seen or real == archinit_real:
+            return
+        seen.add(real)
+        if not os.path.isfile(path):
+            return
+        lines = Shell.read_file(path).splitlines()
+        i = 0
+        while i < len(lines):
+            target = _niri_include_target(path, lines[i])
+            if target:
+                visit(target)
+                i += 1
+                continue
+            chord = _bind_chord_from_line(lines[i])
+            if not chord:
+                i += 1
+                continue
+            body, i = _read_bind_body(lines, i)
+            bodies[chord] = body
+
+    if os.path.isfile(NIRI_CONF):
+        visit(NIRI_CONF)
+    return bodies
+
+
+_TERMINAL_NAMES = (
+    "kitty", "ghostty", "alacritty", "foot", "wezterm",
+    "konsole", "gnome-terminal", "xfce4-terminal", "xterm",
+)
+
+
+def _spawn_command(text):
+    m = re.search(r'spawn(?:-sh)?\s+"([^"]+)"', text or "")
+    return m.group(1) if m else ""
+
+
+def _is_uninstalled_terminal_bind(body):
+    """现有键位是否在执行一个本机未安装的终端（如 niri 默认的 alacritty）。"""
+    cmd = _spawn_command(body)
+    if not cmd or cmd.rsplit("/", 1)[-1] not in _TERMINAL_NAMES:
+        return False
+    return not Shell.which(cmd)
+
+
+def _target_is_installed_terminal(target):
+    cmd = _spawn_command(target)
+    if not cmd or cmd.rsplit("/", 1)[-1] not in _TERMINAL_NAMES:
+        return False
+    return Shell.which(cmd)
+
+
 def _parse_dms_binds():
     if not os.path.isfile(DMS_BINDS):
         return None
@@ -252,28 +383,56 @@ def _dms_bind_target(shell, header, body):
 
 def _write_shell_binds(shell):
     parsed = _parse_dms_binds()
-    if not parsed:
-        _remove_shell_binds()
-        return False
+    existing = _existing_niri_binds()
     lines = []
-    for header, body in parsed:
-        target = _dms_bind_target(shell, header, body)
-        if not target:
-            continue
-        target = target.strip()
-        if not target.endswith(";"):
-            target += ";"
-        lines.append(f"    {header} {{ {target} }}")
+    used = set()
+    mode = ""
+    if parsed:
+        for header, body in parsed:
+            chord = _bind_chord_from_line(header)
+            target = _dms_bind_target(shell, header, body)
+            if not target:
+                continue
+            target = target.strip()
+            if not target.endswith(";"):
+                target += ";"
+            override_stale = (
+                chord in existing
+                and _is_uninstalled_terminal_bind(existing[chord])
+                and _target_is_installed_terminal(target)
+            )
+            if chord and (chord in used or (chord in existing and not override_stale)):
+                continue
+            if chord:
+                used.add(chord)
+            lines.append(f"    {header} {{ {target} }}")
+        mode = "dms"
+    else:
+        terminal = _preferred_terminal()
+        if terminal:
+            for header in (
+                'Mod+T hotkey-overlay-title="Open Terminal"',
+                'Mod+Return hotkey-overlay-title="Open Terminal"',
+            ):
+                chord = _bind_chord_from_line(header)
+                if chord in used:
+                    continue
+                if chord in existing and not _is_uninstalled_terminal_bind(existing[chord]):
+                    continue
+                used.add(chord)
+                lines.append(f'    {header} {{ spawn "{terminal}"; }}')
+            if lines:
+                mode = "terminal"
     if not lines:
         _remove_shell_binds()
-        return False
+        return ""
     content = (
-        f"// Managed by ArchInit — DMS-style shortcuts adapted for {shell}\n"
+        f"// Managed by ArchInit — shortcuts for {shell}\n"
         "binds {\n" + "\n".join(lines) + "\n}\n")
     os.makedirs(os.path.dirname(ARCHINIT_BINDS), exist_ok=True)
     Shell.write_file(ARCHINIT_BINDS, content)
     _ensure_niri_line(ARCHINIT_BINDS_INCLUDE)
-    return True
+    return mode
 
 
 def _ensure_niri_line(line):
@@ -435,11 +594,12 @@ class DesktopSteps:
                 return False, Shell.brief(out) or "yay installation failed"
             return True
 
-        state = {"shortcuts": True}
+        state = {"shortcuts": ""}
 
         def disable_dms():
             _disable_dms_niri()
             _disable_noctalia_niri()
+            _remove_shell_binds()
             return True
 
         def run_setup():
@@ -467,11 +627,15 @@ class DesktopSteps:
             ("安装 mandara-bin / install package", install_package),
             ("禁用 DMS/Noctalia 的 niri 集成和自启动 / disable other shells", disable_dms),
             ("执行 mandara setup --autostart / run setup", run_setup),
-            ("沿用 DMS 快捷键（无 DMS 则跳过）/ reuse DMS shortcuts if present", apply_dms_shortcuts),
+            ("配置快捷键（沿用 DMS / 终端兜底）/ configure shortcuts", apply_dms_shortcuts),
         ])
         if ok:
-            note = ("已沿用 DMS 快捷键" if state["shortcuts"]
-                    else "未检测到 DMS 快捷键配置，保留默认快捷键")
+            if state["shortcuts"] == "dms":
+                note = "已沿用 DMS 快捷键"
+            elif state["shortcuts"] == "terminal":
+                note = "已配置终端快捷键（未检测到 DMS 配置）"
+            else:
+                note = "未检测到 DMS 快捷键配置，保留默认快捷键"
             Status.set(f"✅ Mandara Shell 已安装并配置（{note}），重新登录后切换生效 / "
                        f"installed and configured — re-login to switch")
         else:
@@ -486,11 +650,12 @@ class DesktopSteps:
                 return False, Shell.brief(out) or "package installation failed"
             return True
 
-        state = {"shortcuts": True}
+        state = {"shortcuts": ""}
 
         def disable_other_shells():
             _disable_dms_niri()
             _disable_mandara_niri()
+            _remove_shell_binds()
             return True
 
         def enable_autostart():
@@ -510,11 +675,15 @@ class DesktopSteps:
             ("安装 noctalia / install noctalia", install_packages),
             ("禁用 DMS/Mandara 的 niri 集成 / disable other shells", disable_other_shells),
             ("配置 niri 自启动 / configure autostart", enable_autostart),
-            ("沿用 DMS 快捷键（无 DMS 则跳过）/ reuse DMS shortcuts if present", apply_dms_shortcuts),
+            ("配置快捷键（沿用 DMS / 终端兜底）/ configure shortcuts", apply_dms_shortcuts),
         ])
         if ok:
-            note = ("已沿用 DMS 快捷键" if state["shortcuts"]
-                    else "未检测到 DMS 快捷键配置，保留默认快捷键")
+            if state["shortcuts"] == "dms":
+                note = "已沿用 DMS 快捷键"
+            elif state["shortcuts"] == "terminal":
+                note = "已配置终端快捷键（未检测到 DMS 配置）"
+            else:
+                note = "未检测到 DMS 快捷键配置，保留默认快捷键"
             Status.set(f"✅ Noctalia Shell 已安装并配置（{note}），重新登录后切换生效 / "
                        f"installed and configured — re-login to switch")
         else:
