@@ -17,11 +17,11 @@ class Catalog:
         return [
             Category("基础初始化 / Basic Initialization", [
                 Step("AUR 助手 / AUR Helper (yay / paru)", BasicSteps.aur),
-                Step("dux-files 文件管理器 / Dux Files File Manager", BasicSteps.dux_files),
                 Step("系统拓展组件 / System Extensions", BasicSteps.extensions),
                 Step("Kitty 字体 / Kitty Font", BasicSteps.kitty_font),
                 Step("NTFS 增强工具 / NTFS Enhanced Tools", BasicSteps.ntfs),
                 Step("雾凇拼音 / Rime-ice Input Method", BasicSteps.rime),
+                Step("dux-files 文件管理器 / Dux Files File Manager", BasicSteps.dux_files),
             ]),
             Category("桌面安装 / Desktop Install", [
                 Step("niri 核心组件 / Niri Core Components", DesktopSteps.core),
