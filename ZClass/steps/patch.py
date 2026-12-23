@@ -24,6 +24,8 @@ TIMESHIFT_DEFAULTS = {
 }
 TIMESHIFT_SCRIPT_CONTENT = r"""#!/bin/sh
 # Managed by ArchInit — create a Timeshift snapshot before pacman/yay upgrades.
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export HOME="/root"
 set -u
 
 CONFIG=/etc/archinit/timeshift-upgrade.conf
