@@ -65,7 +65,7 @@ python3 archinit.py
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
-> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、Timeshift 升级前快照与恢复、安装 UU 加速器
+> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、Timeshift 升级前快照与恢复、安装 UU 加速器、隐藏依赖包启动项
 > - **💻 编程初始化 / Coding Setup**：初始化 Git（用户名、邮箱、SSH 密钥）、串口权限（uucp 组）、STM32CubeMX 窗口修复（AWT）、ST-LINK 探针权限（udev）、PlatformIO udev 规则（含 Pico）
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
@@ -76,7 +76,7 @@ python3 archinit.py
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
-> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, Timeshift pre-upgrade snapshot & restore, install UU Accelerator
+> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, Timeshift pre-upgrade snapshot & restore, install UU Accelerator, hide dependency launcher entries
 > - **Coding Setup**: Initialize Git (user name, email, SSH key), serial port access (uucp group), STM32CubeMX AWT fix, ST-LINK probe access (udev), PlatformIO udev rules (incl. Pico)
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
@@ -371,6 +371,17 @@ python3 archinit.py
 
 > ⚠️ 最后一步需要在手机端扫码，**安装是否成功以手机 App / 脚本提示为准**，脚本退出码非 0 不代表安装失败。
 > ⚠️ The final step requires scanning a QR code on your phone; **confirm success via the phone app / installer output** — a non-zero exit code does not necessarily mean failure.
+
+#### Step 4: 隐藏依赖包启动项 / Hide Dependency Launcher Entries
+
+> 只保留用户显式安装的应用：把由 `pacman` 依赖包提供的可见启动项写成用户级 `NoDisplay=true` 覆盖，不改系统文件，可随时停用恢复。
+> Keep only explicitly installed apps visible: hides visible launchers provided by `pacman` dependency packages via user-level `NoDisplay=true` overrides; system files are untouched and this can be disabled at any time.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 👁️ 启用隐藏 / Enable | 用 `pacman -Qdq` 获取依赖安装的包列表，扫描 `/usr/share/applications` 下可见的 `.desktop`；属于这些依赖包的条目会在 `~/.local/share/applications` 写入同名覆盖文件并加 `NoDisplay=true`（例如 `Qt V4L2 test` 对应的 `qv4l2.desktop`、`qvidcap.desktop`）。用户自己的覆盖文件和显式安装包的应用不动 / Lists dependency packages via `pacman -Qdq`, scans visible desktop entries under `/usr/share/applications`, and writes matching user-level overrides with `NoDisplay=true` (e.g. `qv4l2.desktop`, `qvidcap.desktop`); explicit-package apps and existing user overrides are left alone |
+| ↩️ 停用 / Disable | 删除 ArchInit 创建的带标记覆盖文件，刷新桌面数据库，恢复原样 / Removes only ArchInit-marked override files, refreshes the desktop database and restores the previous state |
+| 📁 生效 / Apply | 启动器/桌面环境缓存可能延迟，重启启动器或重新登录后生效 / Restart the launcher or re-login if it caches entries |
 
 ---
 

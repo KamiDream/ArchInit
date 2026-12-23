@@ -3,7 +3,7 @@ import os
 import re
 import shlex
 
-from ..config import ROOT_DIR, USER
+from ..config import HOME, ROOT_DIR, USER
 from ..model import CANCELLED
 from ..picker import Picker
 from ..shell import Shell
@@ -13,6 +13,9 @@ from ..taskview import TaskView
 TIMESHIFT_CONFIG = "/etc/archinit/timeshift-upgrade.conf"
 TIMESHIFT_HOOK = "/etc/pacman.d/hooks/00-timeshift-pre-upgrade.hook"
 TIMESHIFT_SCRIPT = "/usr/local/bin/archinit-timeshift-pre-upgrade"
+SYSTEM_APP_DIR = "/usr/share/applications"
+USER_APP_DIR = os.path.join(HOME, ".local/share/applications")
+LAUNCHER_MARKER = "# Managed by ArchInit — hidden dependency launcher entry"
 TIMESHIFT_DEFAULTS = {
     "ENABLED": "1",
     "DEDUP_WINDOW_MINUTES": "30",
@@ -186,6 +189,86 @@ def _timeshift_snapshots(ts_bin):
             name, tags, desc = m.group(1), m.group(2), m.group(3).strip()
             snaps.append((name, " ".join(x for x in (tags, desc) if x)))
     return snaps, out
+
+
+def _desktop_files(root):
+    if not os.path.isdir(root):
+        return []
+    found = []
+    for dirpath, _dirnames, filenames in os.walk(root):
+        for name in sorted(filenames):
+            if name.endswith(".desktop"):
+                found.append(os.path.join(dirpath, name))
+    return sorted(found)
+
+
+def _desktop_field(path, key):
+    section = ""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                s = line.strip()
+                if s.startswith("[") and s.endswith("]"):
+                    section = s
+                    continue
+                if section == "[Desktop Entry]" and s.startswith(key + "="):
+                    return s.split("=", 1)[1].strip()
+    except OSError:
+        return ""
+    return ""
+
+
+def _hidden_override_paths():
+    paths = []
+    for path in _desktop_files(USER_APP_DIR):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                if f.readline().strip() == LAUNCHER_MARKER:
+                    paths.append(path)
+        except OSError:
+            continue
+    return paths
+
+
+def _hidden_override_content(original):
+    lines = [LAUNCHER_MARKER]
+    inserted = False
+    for line in original.splitlines():
+        if line.strip().startswith("NoDisplay="):
+            continue
+        lines.append(line)
+        if not inserted and line.strip() == "[Desktop Entry]":
+            lines.append("NoDisplay=true")
+            inserted = True
+    if not inserted:
+        lines.insert(1, "NoDisplay=true")
+    return "\n".join(lines) + "\n"
+
+
+def _refresh_desktop_db():
+    if Shell.which("update-desktop-database") and os.path.isdir(USER_APP_DIR):
+        Shell.capture_all(
+            f"update-desktop-database {shlex.quote(USER_APP_DIR)} 2>/dev/null || true")
+
+
+def _remove_hidden_overrides():
+    removed = 0
+    for path in _hidden_override_paths():
+        try:
+            os.remove(path)
+            removed += 1
+        except OSError:
+            pass
+    if os.path.isdir(USER_APP_DIR):
+        for dirpath, _dirnames, _filenames in os.walk(USER_APP_DIR, topdown=False):
+            if os.path.abspath(dirpath) == os.path.abspath(USER_APP_DIR):
+                continue
+            try:
+                os.rmdir(dirpath)
+            except OSError:
+                pass
+        _refresh_desktop_db()
+    return removed
 
 
 class PatchSteps:
@@ -453,6 +536,98 @@ class PatchSteps:
                 f"上限 {cfg['MAX_SNAPSHOTS']} 个，标签 {cfg['SNAPSHOT_TAG']}）/ saved")
         else:
             Status.set(f"❌ 保存参数失败 / failed: {msg}")
+        return ok
+
+    # ── 隐藏依赖包启动项 ──
+    @classmethod
+    def hide_dependency_launchers(cls):
+        hidden_now = _hidden_override_paths()
+        state = (f"已隐藏 {len(hidden_now)} 项 / {len(hidden_now)} hidden" if hidden_now
+                 else "未启用 / disabled")
+        rows = [
+            ("启用隐藏 / Enable", "隐藏由依赖包提供的可见启动项，只保留用户显式安装的应用"),
+            ("停用（恢复原样）/ Disable", "删除 ArchInit 创建的隐藏覆盖文件"),
+        ]
+        idx = Picker.choose(
+            "隐藏依赖包启动项 / Hide Dependency Launcher Entries", rows,
+            initial=0, subtitle=f"当前状态 / Current: {state}", show_filter=False,
+            notice="⚠️ 仅隐藏 pacman 依赖包提供的启动项；不改系统文件，可随时停用恢复 / "
+                   "hides only launchers from pacman dependency packages; system files untouched")
+        if not isinstance(idx, int):
+            return CANCELLED
+
+        info = {"count": 0}
+        if idx == 0:
+            def enable_hide():
+                deps = set(Shell.capture("pacman -Qdq 2>/dev/null").splitlines())
+                if not deps:
+                    return False, "无法获取依赖包列表 / failed to query dependency packages"
+                _remove_hidden_overrides()
+                hidden = 0
+                for src in _desktop_files(SYSTEM_APP_DIR):
+                    if (_desktop_field(src, "NoDisplay").lower() == "true"
+                            or _desktop_field(src, "Hidden").lower() == "true"):
+                        continue
+                    pkg = Shell.capture(
+                        f"pacman -Qoq {shlex.quote(src)} 2>/dev/null").strip()
+                    if not pkg or pkg not in deps:
+                        continue
+                    target = os.path.join(
+                        USER_APP_DIR, os.path.relpath(src, SYSTEM_APP_DIR))
+                    if os.path.exists(target):
+                        # 用户自己的覆盖文件或其它步骤写入的（如 Nautilus），保留
+                        continue
+                    try:
+                        with open(src, encoding="utf-8", errors="replace") as f:
+                            original = f.read()
+                    except OSError as e:
+                        return False, f"读取失败 / read failed: {src}: {e}"
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    Shell.write_file(target, _hidden_override_content(original))
+                    hidden += 1
+                _refresh_desktop_db()
+                info["count"] = hidden
+                return True
+
+            def verify():
+                got = _hidden_override_paths()
+                if len(got) != info["count"]:
+                    return False, (f"数量不一致 / count mismatch: "
+                                   f"{len(got)} != {info['count']}")
+                for path in got:
+                    if "NoDisplay=true" not in Shell.read_file(path):
+                        return False, f"缺少 NoDisplay=true: {path}"
+                return True
+
+            ok = TaskView.run("辅助工具 · 隐藏依赖包启动项 / Hide Dependency Launchers", [
+                ("隐藏依赖包启动项 / hide dependency launcher entries", enable_hide),
+                ("刷新并校验 / refresh & verify", verify),
+            ])
+            if ok and info["count"]:
+                Status.set(f"✅ 已隐藏 {info['count']} 个依赖包启动项，重启启动器或重新登录后生效 / "
+                           f"hidden {info['count']} entries")
+            elif ok:
+                Status.set("✅ 没有需要隐藏的依赖包启动项 / nothing to hide")
+            else:
+                Status.set("❌ 隐藏依赖包启动项失败 / failed")
+            return ok
+
+        def remove_hidden():
+            info["count"] = _remove_hidden_overrides()
+            return True
+
+        def verify_removed():
+            if _hidden_override_paths():
+                return False, "仍存在隐藏覆盖文件 / hidden overrides remain"
+            return True
+
+        ok = TaskView.run("辅助工具 · 隐藏依赖包启动项 / Hide Dependency Launchers", [
+            ("移除 ArchInit 创建的隐藏覆盖 / remove hidden overrides", remove_hidden),
+            ("校验恢复原样 / verify removal", verify_removed),
+        ])
+        Status.set(f"✅ 已恢复 {info['count']} 个启动项（重启启动器或重新登录后生效）/ "
+                   f"restored {info['count']} entries" if ok
+                   else "❌ 恢复启动项失败 / failed")
         return ok
 
     # ── 更新 ArchInit ──

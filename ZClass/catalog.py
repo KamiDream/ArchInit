@@ -55,6 +55,8 @@ class Catalog:
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),
                 Step("Timeshift 升级前快照与恢复 / Timeshift Pre-Upgrade & Restore", PatchSteps.timeshift),
                 Step("UU 加速器安装 / UU Accelerator Install", PatchSteps.uu),
+                Step("隐藏依赖包启动项 / Hide Dependency Launcher Entries",
+                     PatchSteps.hide_dependency_launchers),
             ]),
             Category("编程初始化 / Coding Setup", [
                 Step("初始化 Git / Initialize Git", CodingSteps.git_init),
