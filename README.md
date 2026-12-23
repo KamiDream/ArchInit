@@ -92,12 +92,15 @@ python3 archinit.py
 >
 > 本分类**直接输出到终端**（不走任务面板）：安装命令的输出都留在终端上，方便确认安装结果。
 > This category **prints straight to the terminal** (no task panel): the installer command output stays on screen so you can confirm what happened.
+>
+> 如需安装后自动执行 `dms setup`，请先确保已安装受支持的合成器（可先运行「基础初始化 → niri 核心组件」安装 niri，再回到本分类）。
+> To let `dms setup` run automatically after installation, make sure a supported compositor is installed first (e.g. run Basic Initialization → Niri Core Components to install niri, then come back to Desktop Install).
 
 #### Step 1: 安装 Dux Shell（原 DMS，pacman/yay）/ Install Dux Shell (formerly DMS) via pacman/yay
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
-| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装后如需生成合成器配置，请运行 `dms setup` / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; run `dms setup` afterwards to deploy compositor configs |
+| 📦 安装 Dux Shell / Install Dux Shell | 优先通过官方仓库 `pacman -S --needed --noconfirm dux-shell` 安装；若仓库中找不到则用 `yay -S --needed --noconfirm dux-shell-git`（AUR 开发版）。不运行官方交互式安装脚本；安装完成后，若检测到 niri / Hyprland / mango 会自动执行一次交互式 `dms setup`；若尚未安装合成器则跳过并提示手动执行 / Prefers `pacman -S --needed --noconfirm dux-shell`; falls back to `yay -S --needed --noconfirm dux-shell-git` if unavailable. The official interactive installer is not run; after installation, `dms setup` runs interactively once if niri / Hyprland / mango is detected, otherwise it is skipped with a hint to run it manually after installing a compositor |
 
 ---
 

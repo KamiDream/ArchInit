@@ -29,6 +29,19 @@ class DesktopSteps:
         if not ok:
             print(Style.yellow("    ⚠️  Dux Shell 安装失败 / installation failed"))
             return False
-        print("    ✅ Dux Shell 已安装；如需生成 niri 等合成器配置请运行 `dms setup` / "
-              "run `dms setup` to deploy compositor configs")
+        print("    ✅ Dux Shell 已安装 / installed")
+        if not any(Shell.which(c) for c in ("niri", "Hyprland", "mango")):
+            print(Style.yellow(
+                "    ⚠️  未检测到受支持的合成器（niri / Hyprland / mango），已跳过 `dms setup`；"
+                "安装合成器后可手动运行 `dms setup` / "
+                "skipped dms setup — install a supported compositor first, then run `dms setup`"))
+            return True
+        print(">>> Running `dms setup` (interactive config deployment)...")
+        setup_ok = Shell.run_in_tty("dms setup")
+        if not setup_ok:
+            print(Style.yellow(
+                "    ⚠️  `dms setup` 未完成；可稍后手动运行 `dms setup` / "
+                "setup did not finish — run `dms setup` manually later"))
+            return False
+        print("    ✅ Dux Shell 已安装并完成 `dms setup` / installed and configured")
         return True
