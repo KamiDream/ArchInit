@@ -16,7 +16,7 @@ TIMESHIFT_SCRIPT = "/usr/local/bin/archinit-timeshift-pre-upgrade"
 TIMESHIFT_DEFAULTS = {
     "ENABLED": "1",
     "DEDUP_WINDOW_MINUTES": "30",
-    "MAX_SNAPSHOTS": "10",
+    "MAX_SNAPSHOTS": "5",
     "SNAPSHOT_COMMENT": "ArchInit pre-upgrade",
     "SNAPSHOT_TAG": "O",
     "TIMESHIFT_BIN": "/usr/bin/timeshift",
@@ -33,13 +33,13 @@ ENABLED=${ENABLED:-1}
 [ "$ENABLED" = "1" ] || exit 0
 
 WINDOW_MINUTES=${DEDUP_WINDOW_MINUTES:-30}
-MAX_SNAPSHOTS=${MAX_SNAPSHOTS:-10}
+MAX_SNAPSHOTS=${MAX_SNAPSHOTS:-5}
 COMMENT_PREFIX=${SNAPSHOT_COMMENT:-ArchInit pre-upgrade}
 SNAPSHOT_TAG=${SNAPSHOT_TAG:-O}
 TS_BIN=${TIMESHIFT_BIN:-/usr/bin/timeshift}
 EXTRA_ARGS=${TIMESHIFT_EXTRA_ARGS:-}
 
-case "$MAX_SNAPSHOTS" in ''|*[!0-9]*) MAX_SNAPSHOTS=10 ;; esac
+case "$MAX_SNAPSHOTS" in ''|*[!0-9]*) MAX_SNAPSHOTS=5 ;; esac
 [ "$MAX_SNAPSHOTS" -ge 3 ] || MAX_SNAPSHOTS=3
 
 LOCK=/run/archinit-timeshift-pre-upgrade.lock
