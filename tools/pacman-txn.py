@@ -64,7 +64,7 @@ class Transaction:
 
 
 def parse_log(path):
-    """解析 pacman.log，返回有 installed 事务的列表（按时间顺序编号）。"""
+    """解析 pacman.log，返回包含安装或卸载的事件事务（按时间顺序）。"""
     transactions = []
     current = None
     last_command = ""
@@ -118,7 +118,7 @@ def parse_log(path):
         return []
 
     finish()
-    return [t for t in transactions if t.installed]
+    return [t for t in transactions if t.installed or t.removed]
 
 
 def parse_ledger(path):
@@ -144,7 +144,7 @@ def parse_ledger(path):
                     removed=list(e.get("removed") or []),
                     explicit=list(e.get("explicit") or []),
                 )
-                if txn.installed:
+                if txn.installed or txn.removed:
                     txns.append(txn)
     except OSError:
         pass
@@ -173,7 +173,7 @@ def _ts_key(ts):
 
 
 def load_transactions(log_path, ledger_path=None):
-    """合并 pacman.log 与跟踪账本；账本字段优先，仅保留有 installed 的事务。"""
+    """合并 pacman.log 与跟踪账本；账本字段优先，保留安装/卸载事务。"""
     log_txns = parse_log(log_path)
     ledger_txns = parse_ledger(ledger_path)
     if not ledger_txns:
@@ -257,38 +257,51 @@ def find_transactions(txns, ids):
     return selected, missing
 
 
-def cmd_list(args, txns):
-    items = txns
+def _list_items(args, txns, attr):
+    all_items = [t for t in txns if getattr(t, attr)]
+    total_count = len(all_items)
+    items = all_items
     if args.match:
         needle = args.match.lower()
         items = [
             t for t in items
             if needle in (t.command or "").lower()
-            or any(needle in p.lower() for p in t.installed)
+            or any(needle in p.lower() for p in getattr(t, attr))
         ]
     # 日志按时间追加，倒序后就是最新的在最前面。
     items = list(reversed(items))
     matched_count = len(items)
     if not args.all:
         items = items[:args.limit]
+    return items, matched_count, total_count
 
+
+def _emit_list(args, items, matched_count, total_count, attr, col, empty_msg):
     if args.json:
         print(json.dumps([t.as_dict() for t in items], ensure_ascii=False, indent=2))
         return 0
-
     if not items:
-        print("没有匹配的安装事务。")
+        print(empty_msg)
         return 0
-
-    print(f"{'ID':<16}  {'时间':<24}  {'新装':>4}  {'命令'}")
+    print(f"{'ID':<16}  {'时间':<24}  {col:>4}  {'命令'}")
     print("-" * 100)
     for t in items:
         print(f"{t.id:<16}  {pretty_time(t.started):<24}  "
-              f"{len(t.installed):>4}  {short_command(t.command)}")
+              f"{len(getattr(t, attr)):>4}  {short_command(t.command)}")
     if not args.all and matched_count > len(items):
-        print(f"\n仅显示最近 {len(items)} 条（匹配 {matched_count} 条，共 {len(txns)} 条），"
+        print(f"\n仅显示最近 {len(items)} 条（匹配 {matched_count} 条，共 {total_count} 条），"
               "使用 --all 或 --match 查看更多。")
     return 0
+
+
+def cmd_list(args, txns):
+    items, matched, total = _list_items(args, txns, "installed")
+    return _emit_list(args, items, matched, total, "installed", "新装", "没有匹配的安装事务。")
+
+
+def cmd_removed(args, txns):
+    items, matched, total = _list_items(args, txns, "removed")
+    return _emit_list(args, items, matched, total, "removed", "卸载", "没有匹配的卸载事务。")
 
 
 def cmd_show(args, txns):
@@ -299,13 +312,16 @@ def cmd_show(args, txns):
     for t in selected:
         print(f"事务 #{t.id}  {pretty_time(t.started)}")
         print(f"命令: {t.command or '-'}")
-        print(f"新安装 ({len(t.installed)}):")
-        for p in t.installed:
-            print(f"  {p}")
+        if t.installed:
+            print(f"新安装 ({len(t.installed)}):")
+            for p in t.installed:
+                print(f"  {p}")
         if t.upgraded:
             print(f"升级 ({len(t.upgraded)}): {' '.join(t.upgraded)}")
         if t.removed:
-            print(f"移除 ({len(t.removed)}): {' '.join(t.removed)}")
+            print(f"卸载 ({len(t.removed)}):")
+            for p in t.removed:
+                print(f"  {p}")
         if t.explicit:
             print(f"显式安装 ({len(t.explicit)}): {' '.join(t.explicit)}")
         print()
@@ -520,7 +536,7 @@ def cmd_remove(args, txns):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="按 pacman.log 中的事务查看安装记录并统一卸载。",
+        description="按 pacman.log/跟踪账本中的事务查看安装、卸载记录并统一卸载。",
     )
     parser.add_argument("--log", default=DEFAULT_LOG, help=f"pacman 日志路径（默认 {DEFAULT_LOG}）")
     parser.add_argument("--ledger", default=DEFAULT_LEDGER,
@@ -534,7 +550,14 @@ def main():
     p_list.add_argument("--json", action="store_true", help="输出 JSON")
     p_list.set_defaults(func=cmd_list)
 
-    p_show = sub.add_parser("show", help="显示指定事务安装的包")
+    p_removed = sub.add_parser("removed", help="按时间倒序列出包含卸载包的事务")
+    p_removed.add_argument("-n", "--limit", type=int, default=20, help="显示最近 N 条（默认 20，最新在前）")
+    p_removed.add_argument("--all", action="store_true", help="显示全部")
+    p_removed.add_argument("--match", help="按命令或包名过滤（不区分大小写）")
+    p_removed.add_argument("--json", action="store_true", help="输出 JSON")
+    p_removed.set_defaults(func=cmd_removed)
+
+    p_show = sub.add_parser("show", help="显示指定事务安装/卸载的包")
     p_show.add_argument("ids", nargs="+", help="事务 ID")
     p_show.set_defaults(func=cmd_show)
 

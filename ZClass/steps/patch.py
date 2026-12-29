@@ -642,6 +642,8 @@ class PatchSteps:
             title, [
                 ("按事务卸载安装包 / Uninstall Packages by Transaction",
                  f"{len(txns)} 个历史安装事务"),
+                ("查看卸载记录 / View Removal History",
+                 "按事务查看历史上卸载了哪些包"),
                 ("停用自动跟踪 / Disable auto tracking" if tracking
                  else "启用自动跟踪 / Enable auto tracking",
                  "移除 hook 与跟踪脚本（保留已有账本）" if tracking
@@ -657,6 +659,39 @@ class PatchSteps:
             return CANCELLED
 
         if menu == 1:
+            history, err = _pacman_txn_json(["removed", "--all", "--json"])
+            if err or not isinstance(history, list):
+                Picker.message(title, ["无法读取卸载记录 / cannot read removal history:", err or "未知错误"])
+                return CANCELLED
+            if not history:
+                Picker.message(title, ["没有找到卸载事务记录。"])
+                return CANCELLED
+            hist_rows = []
+            for t in history:
+                when = str(t.get("time", "")).replace("T", " ")[:19]
+                removed = t.get("removed") or []
+                command = " ".join(str(t.get("command") or "").split())
+                if len(command) > 80:
+                    command = command[:79] + "…"
+                hist_rows.append((f"{when}  {len(removed)} 个已卸载", command or "-"))
+            idx = Picker.choose(
+                "卸载记录 / Removal History", hist_rows, initial=0,
+                subtitle="按时间倒序（最新在前）· 输入过滤 · Enter 查看卸载的包 · Esc 返回",
+            )
+            if not isinstance(idx, int):
+                return CANCELLED
+            t = history[idx]
+            removed = t.get("removed") or []
+            when = str(t.get("time", "")).replace("T", " ")[:19]
+            Picker.choose(
+                "已卸载的包 / Removed Packages",
+                [(p, "") for p in removed], initial=0,
+                subtitle=f"#{t.get('id')} · {when} · 共 {len(removed)} 个包",
+            )
+            Status.set(f"ℹ️ 已查看卸载记录（{when}，{len(removed)} 个包）/ history viewed")
+            return True
+
+        if menu == 2:
             if tracking:
                 def disable_tracking():
                     for path in (PKGTRACK_PRE_HOOK, PKGTRACK_POST_HOOK, PKGTRACK_BIN):
