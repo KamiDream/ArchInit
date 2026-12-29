@@ -394,18 +394,7 @@ python3 archinit.py
 | 🗂️ 数量上限 / Max snapshots | 自动快照默认最多保留 **5** 个；创建第 6 个后，按备注前缀匹配到本工具创建的快照，自动删除最旧的一个。上限可在「修改参数」里调整，最小 3 个 / Keeps at most **5** automatic snapshots by default; after creating the 6th, the oldest snapshot matching the comment prefix is deleted. Configurable via Configure, minimum 3 |
 | ⚙️ 可配置参数 / Configurable | `ENABLED`（1/0）、`DEDUP_WINDOW_MINUTES`（0 表示不去重）、`MAX_SNAPSHOTS`（默认 5，最小 3）、`SNAPSHOT_COMMENT`（自动追加时间）、`SNAPSHOT_TAG`（O/B/H/D/W/M）、`TIMESHIFT_BIN`、`TIMESHIFT_EXTRA_ARGS` / configurable via the config file |
 
-#### Step 3: 隐藏依赖包启动项 / Hide Dependency Launcher Entries
-
-> 只保留用户显式安装的应用：把由 `pacman` 依赖包提供的可见启动项写成用户级 `NoDisplay=true` 覆盖，不改系统文件，可随时停用恢复。
-> Keep only explicitly installed apps visible: hides visible launchers provided by `pacman` dependency packages via user-level `NoDisplay=true` overrides; system files are untouched and this can be disabled at any time.
-
-| 操作 / Action | 说明 / Description |
-| --- | --- |
-| 👁️ 启用隐藏 / Enable | 用 `pacman -Qdq` 获取依赖安装的包列表，扫描 `/usr/share/applications` 下可见的 `.desktop`；`pacman -Qoq` 输出按行解析，只有所有属主都是依赖包时才列为候选（避免把显式安装包的文件误隐藏）。确认前先弹出多选清单（默认全选，空格勾选/取消），再在 `~/.local/share/applications` 写入同名覆盖文件并加 `NoDisplay=true`（例如 `Qt V4L2 test` 对应的 `qv4l2.desktop`、`qvidcap.desktop`）。用户自己的覆盖文件和显式安装包的应用不动 / Lists dependency packages via `pacman -Qdq`, scans visible desktop entries under `/usr/share/applications`, parses all `pacman -Qoq` owner lines (hides only when every owner is a dependency), then shows a multi-select checklist (all checked by default, Space toggles) before writing user-level overrides with `NoDisplay=true` |
-| ↩️ 停用 / Disable | 删除 ArchInit 创建的带标记覆盖文件，刷新桌面数据库，恢复原样 / Removes only ArchInit-marked override files, refreshes the desktop database and restores the previous state |
-| 📁 生效 / Apply | 启动器/桌面环境缓存可能延迟，重启启动器或重新登录后生效 / Restart the launcher or re-login if it caches entries |
-
-#### Step 4: 按事务卸载安装包 / Uninstall Packages by Transaction
+#### Step 3: 按事务卸载安装包 / Uninstall Packages by Transaction
 
 > 解析 `/var/log/pacman.log` 的 `transaction started/installed/transaction completed`，并优先合并 ArchInit 自动跟踪账本 `/var/lib/archinit-pkgtrack/transactions.jsonl`；把每次 `pacman -S` / `yay -S` 新安装的包按事务列出，选中后可统一调用 `pacman -Rns` 卸载。
 > Parses `/var/log/pacman.log` transactions and merges ArchInit's auto-tracking ledger at `/var/lib/archinit-pkgtrack/transactions.jsonl`; lists packages newly installed by each `pacman -S` / `yay -S` run and lets you remove them together via `pacman -Rns`.
@@ -420,6 +409,17 @@ python3 archinit.py
 
 > ⚠️ 不启用自动跟踪时只能读取 `/var/log/pacman.log` 中仍保留的记录；启用后账本可持续保留事务。仍不自动删除 `~/.config` 等用户配置；被其他显式安装的软件依赖的共享库不会被强制移除。
 > ⚠️ Without auto-tracking only transactions still present in `/var/log/pacman.log` are shown; enabling tracking keeps transactions in the ledger. User configs under `~/.config` are still not deleted; shared libraries required by other explicitly installed software are protected.
+
+#### Step 4: 隐藏依赖包启动项 / Hide Dependency Launcher Entries
+
+> 只保留用户显式安装的应用：把由 `pacman` 依赖包提供的可见启动项写成用户级 `NoDisplay=true` 覆盖，不改系统文件，可随时停用恢复。
+> Keep only explicitly installed apps visible: hides visible launchers provided by `pacman` dependency packages via user-level `NoDisplay=true` overrides; system files are untouched and this can be disabled at any time.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 👁️ 启用隐藏 / Enable | 用 `pacman -Qdq` 获取依赖安装的包列表，扫描 `/usr/share/applications` 下可见的 `.desktop`；`pacman -Qoq` 输出按行解析，只有所有属主都是依赖包时才列为候选（避免把显式安装包的文件误隐藏）。确认前先弹出多选清单（默认全选，空格勾选/取消），再在 `~/.local/share/applications` 写入同名覆盖文件并加 `NoDisplay=true`（例如 `Qt V4L2 test` 对应的 `qv4l2.desktop`、`qvidcap.desktop`）。用户自己的覆盖文件和显式安装包的应用不动 / Lists dependency packages via `pacman -Qdq`, scans visible desktop entries under `/usr/share/applications`, parses all `pacman -Qoq` owner lines (hides only when every owner is a dependency), then shows a multi-select checklist (all checked by default, Space toggles) before writing user-level overrides with `NoDisplay=true` |
+| ↩️ 停用 / Disable | 删除 ArchInit 创建的带标记覆盖文件，刷新桌面数据库，恢复原样 / Removes only ArchInit-marked override files, refreshes the desktop database and restores the previous state |
+| 📁 生效 / Apply | 启动器/桌面环境缓存可能延迟，重启启动器或重新登录后生效 / Restart the launcher or re-login if it caches entries |
 
 #### Step 5: UU 加速器安装 / UU Accelerator Install
 
