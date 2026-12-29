@@ -822,7 +822,10 @@ class PatchSteps:
             return True
 
         def verify_removed():
-            installed = set(Shell.capture("pacman -Qq").splitlines())
+            rc, out = Shell.capture_all("pacman -Qq")
+            if rc != 0:
+                return False, "pacman -Qq 失败 / failed"
+            installed = {line.strip() for line in out.splitlines() if line.strip()}
             remaining = [p for p in pkgs if p in installed]
             if remaining:
                 return False, f"仍存在 / still installed: {' '.join(remaining[:5])}"

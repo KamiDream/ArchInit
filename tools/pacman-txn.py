@@ -114,7 +114,7 @@ def parse_log(path):
                     current.upgraded.append(pkg)
                 elif action == "removed":
                     current.removed.append(pkg)
-    except FileNotFoundError:
+    except OSError:
         return []
 
     finish()
@@ -218,8 +218,17 @@ def load_transactions(log_path, ledger_path=None):
                 combined.append(e)
         combined.sort(key=lambda t: _ts_key(t.started))
 
-    for idx, txn in enumerate(combined, 1):
-        txn.id = idx
+    # 使用基于事务开始时间的稳定 ID，避免日志/账本增减后重新编号错位。
+    used = {}
+    for txn in combined:
+        digits = re.sub(r"\D", "", txn.started or "")
+        if len(digits) >= 14:
+            base = f"{digits[:8]}-{digits[8:14]}"
+        else:
+            base = re.sub(r"[^0-9A-Za-z]+", "-", txn.started or "").strip("-") or "txn"
+        count = used.get(base, 0) + 1
+        used[base] = count
+        txn.id = base if count == 1 else f"{base}-{count}"
     return combined
 
 
@@ -235,18 +244,14 @@ def short_command(cmd, limit=90):
 
 
 def find_transactions(txns, ids):
-    by_id = {t.id: t for t in txns}
+    by_id = {str(t.id): t for t in txns}
     selected = []
     missing = []
     for raw in ids:
-        try:
-            idx = int(raw)
-        except ValueError:
-            missing.append(raw)
-            continue
-        txn = by_id.get(idx)
+        key = str(raw).lstrip("#")
+        txn = by_id.get(key)
         if txn is None:
-            missing.append(str(idx))
+            missing.append(str(raw))
         else:
             selected.append(txn)
     return selected, missing
@@ -261,10 +266,6 @@ def cmd_list(args, txns):
             if needle in (t.command or "").lower()
             or any(needle in p.lower() for p in t.installed)
         ]
-    if args.id_min is not None:
-        items = [t for t in items if t.id >= args.id_min]
-    if args.id_max is not None:
-        items = [t for t in items if t.id <= args.id_max]
     # 日志按时间追加，倒序后就是最新的在最前面。
     items = list(reversed(items))
     matched_count = len(items)
@@ -279,10 +280,10 @@ def cmd_list(args, txns):
         print("没有匹配的安装事务。")
         return 0
 
-    print(f"{'ID':>4}  {'时间':<24}  {'新装':>4}  {'命令'}")
-    print("-" * 90)
+    print(f"{'ID':<16}  {'时间':<24}  {'新装':>4}  {'命令'}")
+    print("-" * 100)
     for t in items:
-        print(f"{t.id:>4}  {pretty_time(t.started):<24}  "
+        print(f"{t.id:<16}  {pretty_time(t.started):<24}  "
               f"{len(t.installed):>4}  {short_command(t.command)}")
     if not args.all and matched_count > len(items):
         print(f"\n仅显示最近 {len(items)} 条（匹配 {matched_count} 条，共 {len(txns)} 条），"
@@ -530,8 +531,6 @@ def main():
     p_list.add_argument("-n", "--limit", type=int, default=20, help="显示最近 N 条（默认 20，最新在前）")
     p_list.add_argument("--all", action="store_true", help="显示全部")
     p_list.add_argument("--match", help="按命令或包名过滤（不区分大小写）")
-    p_list.add_argument("--id-min", type=int, help="只显示 ID >= 该值的事务")
-    p_list.add_argument("--id-max", type=int, help="只显示 ID <= 该值的事务")
     p_list.add_argument("--json", action="store_true", help="输出 JSON")
     p_list.set_defaults(func=cmd_list)
 
