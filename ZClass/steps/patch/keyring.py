@@ -1,4 +1,4 @@
-"""救援模式：重建 pacman 密钥环。"""
+"""辅助工具：重建 pacman 密钥环。"""
 from ...shell import Shell
 from ...status import Status
 from ...taskview import TaskView
@@ -34,7 +34,7 @@ def run():
             return False, "密钥环校验失败 / keyring verification failed"
         return True
 
-    ok = TaskView.run("救援模式 · 重建密钥环 / Rebuild Keyring", [
+    ok = TaskView.run("辅助工具 · 重建密钥环 / Rebuild Keyring", [
         ("检查 pacman-key / check tool", check_tool),
         ("初始化密钥环 / pacman-key --init", init_keyring),
         ("导入 Arch Linux 密钥 / pacman-key --populate archlinux", populate),

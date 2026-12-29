@@ -58,7 +58,7 @@ python3 archinit.py
 > 大部分步骤在**任务面板**里执行（`✅`/`⏳`/`❌` 清单，命令输出不落到终端）；执行中的任务会在清单下方显示一个**进度区（最近几行）**：同一个包的进度原地刷新、不同包依次往上累积，**包含下载百分比、已下载大小与速度**；spinner 与耗时显示在**右下角（双实线下方）**（如 `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`）。失败时停在该步并给出原因；只有本身就需要真实终端/全屏交互的步骤（如 UU 加速器安装脚本）会临时把终端交还给它，结束后自动回到面板。
 > Most steps run inside a **task panel** (a `✅`/`⏳`/`❌` checklist; command output never reaches the terminal). The running task shows a **progress area (last few lines)**: progress bars refresh in place for the same package while different packages stack upwards, including **download percentage, transferred size and speed**; the spinner and elapsed time sit in the **bottom-right corner, under the `═` rule** (e.g. `nvidia-utils  [#####] 45%  68.2 MiB  5.1 MiB/s`). On failure the panel stops on that step with the reason; only steps that need a real terminal or full-screen interaction (such as the UU Accelerator installer) hand the terminal back temporarily.
 >
-> 十一大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
+> 十大分类（原混合安装已拆分为 KVM 安装 / 显卡驱动安装 / 终端美化，步骤完全保留；原「修补工具」大部分已改为 FAQ 中的手动命令）：
 > - **🧱 基础初始化 / Basic Initialization**：AUR 助手、系统拓展组件、Kitty 字体、NTFS 增强工具、雾凇拼音、dux-files 文件管理器（dux-files-bin）
 > - **🖥️ 桌面安装 / Desktop Install**：niri 核心组件（含 niri 合成器、密钥库、xdg-desktop-portal-gnome）
 > - **🐚 Shell 安装 / Shell Install**：安装 Dux Shell（原 DMS，pacman/yay）、Noctalia Shell（pacman）或 Mandara Shell（尝鲜，yay），可相互切换
@@ -66,12 +66,11 @@ python3 archinit.py
 > - **🎮 显卡驱动安装 / GPU Drivers**：NVIDIA、Intel 核显、AMD 核显
 > - **✨ 终端美化 / Terminal Beautification**：Zsh、Antidote、Starship、fastfetch、Kitty 透明度
 > - **🔐 登录管理器 / Login Manager**：ly（安装、配置启用含 KamiDream 字符画与调色板、登录信息行）
-> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、Timeshift 升级前快照与恢复、隐藏依赖包启动项、安装 UU 加速器
+> - **🔀 辅助工具 / Auxiliary Tools**：选择应用启动、Timeshift 升级前快照与恢复、软件包事务跟踪与卸载、隐藏依赖包启动项、清理 pacman 锁、刷新镜像源、重建密钥环、重新生成 initramfs、安装 UU 加速器
 > - **💻 编程初始化 / Coding Setup**：初始化 Git（用户名、邮箱、SSH 密钥）、串口权限（uucp 组）、STM32CubeMX 窗口修复（AWT）、ST-LINK 探针权限（udev）、PlatformIO udev 规则（含 Pico）
-> - **🛠️ 救援模式 / Rescue Mode**：清理 pacman 锁、刷新镜像源、重建密钥环、重新生成 initramfs、更新引导、离线更新引导（Live / arch-chroot）、恢复 Timeshift 快照
 > - **🔄 更新 ArchInit / Update ArchInit**：直接 `git pull` 更新脚本本体
 >
-> Eleven categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
+> Ten categories (the former "Mix Install" is split into KVM Install / GPU Drivers / Terminal Beautification; steps fully preserved; the former "Patch Tools" are now manual commands in the FAQ):
 > - **Basic Initialization**: AUR helper, system extensions, Kitty font, NTFS tools, Rime-ice, dux-files file manager (dux-files-bin)
 > - **Desktop Install**: Niri core components (incl. niri compositor, keyring, xdg-desktop-portal-gnome)
 > - **Shell Install**: Install Dux Shell (formerly DMS) via pacman/yay, Noctalia Shell via pacman, or Mandara Shell (experimental) via yay; switch between them by re-running the other step
@@ -79,9 +78,8 @@ python3 archinit.py
 > - **GPU Drivers**: NVIDIA, Intel iGPU, AMD iGPU
 > - **Terminal Beautification**: Zsh, Antidote, Starship, fastfetch, Kitty opacity
 > - **Login Manager**: ly (install, configure & enable with the KamiDream dot-matrix art and console palette, info line text)
-> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, Timeshift pre-upgrade snapshot & restore, hide dependency launcher entries, install UU Accelerator
+> - **Auxiliary Tools**: Pick an app and launch it on a chosen backend, Timeshift pre-upgrade snapshot & restore, package transaction tracking & uninstall, hide dependency launcher entries, clear pacman lock, refresh mirrors, rebuild keyring, regenerate initramfs, install UU Accelerator
 > - **Coding Setup**: Initialize Git (user name, email, SSH key), serial port access (uucp group), STM32CubeMX AWT fix, ST-LINK probe access (udev), PlatformIO udev rules (incl. Pico)
-> - **Rescue Mode**: Clear pacman lock, refresh mirrors, rebuild keyring, regenerate initramfs, update bootloader, offline bootloader update (Live / arch-chroot), restore a Timeshift snapshot
 > - **Update ArchInit**: Updates the script itself in place with `git pull`
 >
 > 建议顺序：先「基础初始化」→「桌面安装」→「Shell 安装」→「登录管理器」→ 按需 KVM / 显卡驱动 / 终端美化 → 可选「辅助工具」「编程初始化」「更新 ArchInit」。
@@ -424,7 +422,43 @@ python3 archinit.py
 | ↩️ 停用 / Disable | 删除 ArchInit 创建的带标记覆盖文件，刷新桌面数据库，恢复原样 / Removes only ArchInit-marked override files, refreshes the desktop database and restores the previous state |
 | 📁 生效 / Apply | 启动器/桌面环境缓存可能延迟，重启启动器或重新登录后生效 / Restart the launcher or re-login if it caches entries |
 
-#### Step 5: UU 加速器安装 / UU Accelerator Install
+#### Step 5: 清理 pacman 锁 / Clear Pacman Lock
+
+> 检查 `/var/lib/pacman/db.lck`，确认没有 pacman/yay/paru 正在运行且未被 `fuser` 占用后删除残留锁文件并校验。
+> Checks `/var/lib/pacman/db.lck`, ensures no pacman/yay/paru is running and the lock is not held, then removes the stale lock and verifies it.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🧹 清理锁 / Clear lock | 锁文件不存在则提示无需清理；存在时先检查 `pacman`/`yay`/`paru` 进程与 `fuser` 占用，确认安全后 `rm -f /var/lib/pacman/db.lck` 并校验 / If absent reports nothing to do; otherwise checks running package managers and fuser holders, removes the stale lock and verifies |
+
+#### Step 6: 刷新镜像源 / Refresh Mirrors
+
+> 备份当前 `/etc/pacman.d/mirrorlist` 到 `/etc/pacman.d/mirrorlist.archinit.bak`，用 `reflector --country China ...` 或内置中国镜像（cernet / tuna / ustc / aliyun）重写 mirrorlist，并执行 `pacman -Sy` 同步数据库。
+> Backs up the current mirrorlist, rewrites it with reflector or built-in China mirrors, then runs `pacman -Sy`.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🌐 刷新 / Refresh | 生成镜像列表后确认包含 `Server =` 行，再同步软件包数据库 / Rewrites mirrorlist, verifies `Server =` entries, then syncs package databases |
+
+#### Step 7: 重建密钥环 / Rebuild Keyring
+
+> 执行 `pacman-key --init`、`pacman-key --populate archlinux`（若存在 archlinuxcn keyring 也一并导入）、更新 `archlinux-keyring` 包并校验。
+> Runs `pacman-key --init`, `--populate archlinux` (plus archlinuxcn if present), updates the `archlinux-keyring` package and verifies.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🔑 重建 / Rebuild | 初始化密钥环、导入 Arch Linux（及可选 archlinuxcn）密钥、更新 `archlinux-keyring`，并用 `pacman-key --list-keys` 校验 / Initializes keyring, populates Arch Linux (and optional archlinuxcn) keys, updates `archlinux-keyring` and verifies |
+
+#### Step 8: 重新生成 initramfs / Regenerate Initramfs
+
+> 执行前弹出二次确认（默认「否 / No」）；确认后检查 `mkinitcpio` 与 `/etc/mkinitcpio.conf`，运行 `mkinitcpio -P` 并确认 `/boot/initramfs-*.img` 或 UKI 镜像存在。
+> Shows a confirmation dialog defaulting to No; then checks mkinitcpio config, runs `mkinitcpio -P` and verifies initramfs/UKI images.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 🧱 生成 / Regenerate | 默认选中「否 / No」二次确认后执行 `mkinitcpio -P`，校验 `/boot` 下的 initramfs 或 UKI 镜像 / After No-default confirmation runs `mkinitcpio -P` and verifies images in `/boot` |
+
+#### Step 9: UU 加速器安装 / UU Accelerator Install
 
 > 先在手机上安装 UU 加速器主机版，在 SteamDeck 上运行本步骤，再按手机 App 里的 SteamDeck 指引完成配置。
 > Install the UU Accelerator console version on your phone first, run this step on the SteamDeck, then follow the in-app SteamDeck guide.
@@ -535,29 +569,6 @@ update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 > 规则涵盖 Raspberry Pi Pico（`2e8a`）、CH340/CH343/CH9102、CP210x、FTDI、Arduino、ESP32 等常见开发板与探针，统一给 `MODE="0666"` 并设置 `ID_MM_DEVICE_IGNORE="1"` 防止 ModemManager 抢占。
 > The rules cover Raspberry Pi Pico (`2e8a`), CH340/CH343/CH9102, CP210x, FTDI, Arduino, ESP32 and more, granting `MODE="0666"` and ignoring ModemManager.
-
----
-
-### 🛠️ 救援模式 / Rescue Mode
-
-> 对应 `archinit.py` 主菜单「救援模式 / Rescue Mode」分类；实现见 [`ZClass/steps/rescue/`](ZClass/steps/rescue/)。
-> Maps to the "Rescue Mode" category in `archinit.py`; implementation in [`ZClass/steps/rescue/`](ZClass/steps/rescue/).
->
-> ⚠️ 救援操作会修改系统配置或引导，请先确认当前环境、挂载点和目标分区；恢复快照后建议立即重启。
-> ⚠️ Rescue actions modify system files or boot configuration — verify the environment, mounts and target first; reboot after restoring a snapshot.
->
-> 🧱 若系统已无法引导，请从 Arch Live USB 启动并先挂载目标系统：`mount /dev/nvme0n1p2 /mnt`、`mount /dev/nvme0n1p1 /mnt/boot`，然后使用「离线更新引导」；重新生成 initramfs、在线更新引导、离线更新引导都会二次确认且默认选中「否 / No」。
-> 🧱 If the system cannot boot, start from an Arch Live USB, mount the target as above, then use Offline Update Bootloader; initramfs regeneration and both bootloader update steps require an explicit confirmation (default No).
-
-| 步骤 / Step | 操作 / Action | 说明 / Description |
-| --- | --- | --- |
-| Step 1 | 🧹 清理 pacman 锁 / Clear Pacman Lock | 检查 `/var/lib/pacman/db.lck`，确认没有 pacman/yay/paru 正在运行且未被 `fuser` 占用后删除残留锁文件并校验 / Checks `/var/lib/pacman/db.lck`, ensures no pacman/yay/paru is running and the lock is not held, then removes the stale lock and verifies |
-| Step 2 | 🌐 刷新镜像源 / Refresh Mirrors | 备份当前 `/etc/pacman.d/mirrorlist` 到 `/etc/pacman.d/mirrorlist.archinit.bak`，用 `reflector --country China ...` 或内置中国镜像（cernet / tuna / ustc / aliyun）重写 mirrorlist，并执行 `pacman -Sy` 同步数据库 / Backs up the current mirrorlist, rewrites it with reflector or built-in China mirrors, then runs `pacman -Sy` |
-| Step 3 | 🔑 重建密钥环 / Rebuild Keyring | 执行 `pacman-key --init`、`pacman-key --populate archlinux`（若存在 archlinuxcn keyring 也一并导入）、更新 `archlinux-keyring` 包并校验 / Runs `pacman-key --init`, `--populate archlinux` (plus archlinuxcn if present), updates the `archlinux-keyring` package and verifies |
-| Step 4 | 🧱 重新生成 initramfs / Regenerate Initramfs | 执行前弹出二次确认（默认「否 / No」）；确认后检查 `mkinitcpio` 与 `/etc/mkinitcpio.conf`，运行 `mkinitcpio -P` 并确认 `/boot/initramfs-*.img` 或 UKI 镜像存在 / Shows a confirmation dialog defaulting to No; then checks mkinitcpio config, runs `mkinitcpio -P` and verifies initramfs/UKI images |
-| Step 5 | 🚀 更新引导 / Update Bootloader | 执行前二次确认（默认「否 / No」）；自动检测 GRUB（`grub-mkconfig -o /boot/grub/grub.cfg`）或 systemd-boot（`bootctl update`）并校验引导文件 / Confirmation defaults to No; detects GRUB or systemd-boot and updates its configuration |
-| Step 6 | 🥾 离线更新引导（Live / arch-chroot）/ Update Bootloader Offline | 在 Arch Live USB 等离线环境中运行：要求目标根已挂载到 `/mnt`（独立 `/boot` 也需挂载到 `/mnt/boot`），二次确认（默认「否 / No」）后在 `arch-chroot /mnt` 中更新 GRUB 或 systemd-boot 并校验目标引导文件 / Run from an Arch Live environment: requires target root mounted at `/mnt` (and `/mnt/boot` if separate), shows a No-default confirmation, then updates GRUB or systemd-boot via `arch-chroot /mnt` and verifies target files |
-| Step 7 | ♻️ 恢复 Timeshift 快照 / Restore Timeshift Snapshot | 复用 Timeshift 快照恢复流程：选择快照、二次确认后执行 `timeshift --restore --scripted --skip-grub`（自动附带根分区 `--target`），完成后清理恢复带回的 pacman 锁并提示重启 / Reuses the Timeshift restore flow: choose a snapshot, confirm, run `timeshift --restore --scripted --skip-grub` (with root `--target`), clear the restored pacman lock and prompt for reboot |
 
 ---
 

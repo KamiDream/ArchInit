@@ -1,4 +1,4 @@
-"""救援模式：清理残留的 pacman 数据库锁。"""
+"""辅助工具：清理残留的 pacman 数据库锁。"""
 from ...shell import Shell
 from ...status import Status
 from ...taskview import TaskView
@@ -32,7 +32,7 @@ def run():
             return False, "锁文件仍然存在 / lock still exists"
         return True
 
-    ok = TaskView.run("救援模式 · 清理 pacman 锁 / Clear Pacman Lock", [
+    ok = TaskView.run("辅助工具 · 清理 pacman 锁 / Clear Pacman Lock", [
         ("检查锁文件与进程 / check lock & processes", check),
         ("删除残留锁文件 / remove stale lock", remove_lock),
         ("校验 / verify", verify),

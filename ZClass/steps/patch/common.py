@@ -1,4 +1,4 @@
-"""救援模式公共组件。"""
+"""辅助工具公共组件。"""
 from ...picker import Picker
 
 

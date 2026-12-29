@@ -1,4 +1,4 @@
-"""救援模式：重新生成 initramfs。"""
+"""辅助工具：重新生成 initramfs。"""
 import os
 
 from ...model import CANCELLED
@@ -32,7 +32,7 @@ def run():
             return False, "未在 /boot 找到 initramfs 或 UKI 镜像 / no initramfs/UKI image in /boot"
         return True
 
-    ok = TaskView.run("救援模式 · 重新生成 initramfs / Regenerate Initramfs", [
+    ok = TaskView.run("辅助工具 · 重新生成 initramfs / Regenerate Initramfs", [
         ("检查 mkinitcpio 配置 / check mkinitcpio", check),
         ("运行 mkinitcpio -P / regenerate initramfs", regenerate),
         ("校验镜像 / verify images", verify),
