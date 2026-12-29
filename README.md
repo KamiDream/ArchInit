@@ -89,8 +89,8 @@ python3 archinit.py
 
 ### 🧱 基础初始化 / Basic Initialization
 
-> 对应 `archinit.py` 主菜单「基础初始化 / Basic Initialization」分类；实现见 [`ZClass/steps/basic.py`](ZClass/steps/basic.py)。
-> Maps to the "Basic Initialization" category in `archinit.py`; implementation in [`ZClass/steps/basic.py`](ZClass/steps/basic.py).
+> 对应 `archinit.py` 主菜单「基础初始化 / Basic Initialization」分类；实现见 [`ZClass/steps/basic/`](ZClass/steps/basic/)。
+> Maps to the "Basic Initialization" category in `archinit.py`; implementation in [`ZClass/steps/basic/`](ZClass/steps/basic/).
 
 #### Step 1: AUR 助手 / AUR Helper (yay / paru)
 
@@ -146,8 +146,8 @@ python3 archinit.py
 
 ### 🖥️ 桌面安装 / Desktop Install
 
-> 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
-> Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
+> 对应 `archinit.py` 主菜单「桌面安装 / Desktop Install」分类；实现见 [`ZClass/steps/desktop/`](ZClass/steps/desktop/)。
+> Maps to the "Desktop Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop/`](ZClass/steps/desktop/).
 
 #### Step 1: niri 核心组件 / Niri Core Components
 
@@ -162,8 +162,8 @@ python3 archinit.py
 
 ### 🐚 Shell 安装 / Shell Install
 
-> 对应 `archinit.py` 主菜单「Shell 安装 / Shell Install」分类；实现见 [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py)。
-> Maps to the "Shell Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop.py`](ZClass/steps/desktop.py).
+> 对应 `archinit.py` 主菜单「Shell 安装 / Shell Install」分类；实现见 [`ZClass/steps/desktop/`](ZClass/steps/desktop/)。
+> Maps to the "Shell Install" category in `archinit.py`; implementation in [`ZClass/steps/desktop/`](ZClass/steps/desktop/).
 >
 > 本分类的三个步骤都在**任务面板**里执行，进度与结果集中显示在 TUI 内（安装包通过 pacman/yay 进度行展示）。
 > All three steps in this category run inside the **task panel**, keeping progress and results in the TUI (package installation progress is shown via pacman/yay progress lines).
@@ -199,8 +199,8 @@ python3 archinit.py
 
 ### 💻 KVM 安装 / KVM Install
 
-> 对应 `archinit.py` 主菜单「KVM 安装 / KVM Install」分类；实现见 [`ZClass/steps/kvm.py`](ZClass/steps/kvm.py)。
-> Maps to the "KVM Install" category in `archinit.py`; implementation in [`ZClass/steps/kvm.py`](ZClass/steps/kvm.py).
+> 对应 `archinit.py` 主菜单「KVM 安装 / KVM Install」分类；实现见 [`ZClass/steps/kvm/`](ZClass/steps/kvm/)。
+> Maps to the "KVM Install" category in `archinit.py`; implementation in [`ZClass/steps/kvm/`](ZClass/steps/kvm/).
 
 #### Step 1: KVM 虚拟化 / KVM Virtualization
 
@@ -215,8 +215,8 @@ python3 archinit.py
 
 ### 🎮 显卡驱动安装 / GPU Drivers
 
-> 对应 `archinit.py` 主菜单「显卡驱动安装 / GPU Drivers」分类；实现见 [`ZClass/steps/gpu.py`](ZClass/steps/gpu.py)。
-> Maps to the "GPU Drivers" category in `archinit.py`; implementation in [`ZClass/steps/gpu.py`](ZClass/steps/gpu.py).
+> 对应 `archinit.py` 主菜单「显卡驱动安装 / GPU Drivers」分类；实现见 [`ZClass/steps/gpu/`](ZClass/steps/gpu/)。
+> Maps to the "GPU Drivers" category in `archinit.py`; implementation in [`ZClass/steps/gpu/`](ZClass/steps/gpu/).
 >
 > ⚠️ **仅自动处理 Turing（GTX 1650）及更新的 NVIDIA 显卡（安装 `nvidia-open-dkms`）；Pascal / Maxwell / Volta 及更老显卡只提示不安装，需手动安装版本化包（如 `nvidia-580xx-dkms` + `nvidia-580xx-utils`，Kepler 等更老卡用 470xx 等更老分支）。**
 > ⚠️ **Only Turing (GTX 1650) and newer NVIDIA GPUs are handled automatically (`nvidia-open-dkms`); Pascal / Maxwell / Volta and older are notice-only and need versioned packages manually (e.g. `nvidia-580xx-dkms` + `nvidia-580xx-utils`; Kepler and older need an older branch such as 470xx).**
@@ -246,8 +246,8 @@ python3 archinit.py
 
 ### ✨ 终端美化 / Terminal Beautification
 
-> 对应 `archinit.py` 主菜单「终端美化 / Terminal Beautification」分类；实现见 [`ZClass/steps/terminal.py`](ZClass/steps/terminal.py)。
-> Maps to the "Terminal Beautification" category in `archinit.py`; implementation in [`ZClass/steps/terminal.py`](ZClass/steps/terminal.py).
+> 对应 `archinit.py` 主菜单「终端美化 / Terminal Beautification」分类；实现见 [`ZClass/steps/terminal/`](ZClass/steps/terminal/)。
+> Maps to the "Terminal Beautification" category in `archinit.py`; implementation in [`ZClass/steps/terminal/`](ZClass/steps/terminal/).
 
 #### Step 1: 启用 Zsh 终端 / Enable Zsh Shell
 
@@ -297,8 +297,8 @@ python3 archinit.py
 ---
 ### 🔐 登录管理器 / Login Manager（ly）
 
-> 对应 `archinit.py` 主菜单「登录管理器 / Login Manager（ly）」分类；实现见 [`ZClass/steps/login_manager.py`](ZClass/steps/login_manager.py)。
-> Maps to the "Login Manager (ly)" category in `archinit.py`; implementation in [`ZClass/steps/login_manager.py`](ZClass/steps/login_manager.py).
+> 对应 `archinit.py` 主菜单「登录管理器 / Login Manager（ly）」分类；实现见 [`ZClass/steps/login_manager/`](ZClass/steps/login_manager/)。
+> Maps to the "Login Manager (ly)" category in `archinit.py`; implementation in [`ZClass/steps/login_manager/`](ZClass/steps/login_manager/).
 >
 > ly 是跑在 TTY 上的 TUI 显示管理器：依赖只有 `pam` / `libxcb`，包里就一个二进制，支持 24-bit 真彩、`.dur` 字符画动画、会话列表和关机/重启快捷键。配置文件 `/etc/ly/config.ini`，服务是模板单元 `ly@ttyN.service`。本工具用 **`.dur` 字符画**把 `KamiDream` 写成块字符艺术字（`Kami` 淡蓝、`Dream` 淡粉），居中放在登录框上方。
 > ly is a TUI display manager on the TTY: only `pam` / `libxcb`, a single binary, 24-bit color, `.dur` character-art animations, session list and power keys. Config: `/etc/ly/config.ini`; service: `ly@ttyN.service`. This tool renders **`KamiDream` as block-letter art via a `.dur` file** (light blue `Kami`, light pink `Dream`), centered above the login box.
@@ -351,8 +351,8 @@ python3 archinit.py
 
 ### 🔀 辅助工具 / Auxiliary Tools
 
-> 对应 `archinit.py` 主菜单「辅助工具 / Auxiliary Tools」分类；实现见 [`ZClass/steps/backend.py`](ZClass/steps/backend.py)、[`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
-> Maps to the "Auxiliary Tools" category in `archinit.py`; implementation in [`ZClass/steps/backend.py`](ZClass/steps/backend.py) and [`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
+> 对应 `archinit.py` 主菜单「辅助工具 / Auxiliary Tools」分类；实现见 [`ZClass/steps/backend.py`](ZClass/steps/backend.py)、[`ZClass/steps/patch/`](ZClass/steps/patch/)。
+> Maps to the "Auxiliary Tools" category in `archinit.py`; implementation in [`ZClass/steps/backend.py`](ZClass/steps/backend.py) and [`ZClass/steps/patch/`](ZClass/steps/patch/)。
 
 #### Step 1: 选择应用启动 / Pick App & Launch
 
@@ -406,7 +406,7 @@ python3 archinit.py
 | 🧾 查看卸载记录 / View removals | 选择「查看卸载记录」可单独浏览历史卸载事务（按时间倒序），再进入某个事务查看当时卸载的全部包；数据来自账本和 pacman.log 的 `removed` 记录 / Choose View Removal History to browse removal transactions newest first and inspect all packages removed by a transaction; data comes from the ledger and pacman.log `removed` entries |
 | 🔍 卸载预览 / Preview | 先用 `pacman -Rns` 的等价检查预演，显示将卸载的新装包数量与含依赖的目标数量；可查看包列表再确认。被其他软件依赖的包会自动标记为保留（不强行删除）；全部被依赖时则拒绝并显示详情 / Shows counts before removal; packages required by other installed software are kept and shown while the rest are removed; refuses if nothing can be safely removed. You can inspect the package list before confirming |
 | 🗑️ 卸载 / Remove | 确认后在任务面板中执行 `pacman -Rns --noconfirm -- <packages>`，卸载事务中新装且仍存在的包并清理不再需要的依赖；包含 `base` / `glibc` / `linux` / `systemd` 等关键包的事务会被拒绝 / Runs `pacman -Rns --noconfirm -- <packages>` in the task panel, removing newly installed packages from the selected transactions and unneeded dependencies; refuses transactions containing core packages like `base`/`glibc`/`linux`/`systemd` |
-| 🧰 命令行工具 / CLI helper | 同一逻辑也提供独立脚本 [`tools/pacman-txn.py`](tools/pacman-txn.py)：`list` / `removed` / `show` / `remove --dry-run` / `remove`，适合脚本化或查看完整输出 / Same logic is also available as [`tools/pacman-txn.py`](tools/pacman-txn.py) with `list` / `removed` / `show` / `remove --dry-run` / `remove` |
+| 🧰 命令行工具 / CLI helper | 同一逻辑也提供独立脚本 [`ZClass/steps/patch/pacman_txn.py`](ZClass/steps/patch/pacman_txn.py)：`list` / `removed` / `show` / `remove --dry-run` / `remove`，适合脚本化或查看完整输出 / Same logic is also available as [`ZClass/steps/patch/pacman_txn.py`](ZClass/steps/patch/pacman_txn.py) with `list` / `removed` / `show` / `remove --dry-run` / `remove` |
 
 > ⚠️ 不启用自动跟踪时只能读取 `/var/log/pacman.log` 中仍保留的记录；启用后账本可持续保留事务。仍不自动删除 `~/.config` 等用户配置；被其他显式安装的软件依赖的共享库不会被强制移除。
 > ⚠️ Without auto-tracking only transactions still present in `/var/log/pacman.log` are shown; enabling tracking keeps transactions in the ledger. User configs under `~/.config` are still not deleted; shared libraries required by other explicitly installed software are protected.
@@ -439,8 +439,8 @@ python3 archinit.py
 
 ### 💻 编程初始化 / Coding Setup
 
-> 对应 `archinit.py` 左侧分类栏「编程初始化 / Coding Setup」分类；实现见 [`ZClass/steps/coding.py`](ZClass/steps/coding.py)。
-> Maps to the "Coding Setup" category in `archinit.py`'s left sidebar; implementation in [`ZClass/steps/coding.py`](ZClass/steps/coding.py).
+> 对应 `archinit.py` 左侧分类栏「编程初始化 / Coding Setup」分类；实现见 [`ZClass/steps/coding/`](ZClass/steps/coding/)。
+> Maps to the "Coding Setup" category in `archinit.py`'s left sidebar; implementation in [`ZClass/steps/coding/`](ZClass/steps/coding/).
 
 #### Step 1: 初始化 Git / Initialize Git
 
@@ -538,8 +538,8 @@ update-desktop-database ~/.local/share/applications 2>/dev/null || true
 
 ### 🔄 更新 ArchInit / Update ArchInit
 
-> 对应 `archinit.py` 左侧分类栏「更新 ArchInit / Update ArchInit」分类；实现见 [`ZClass/steps/patch.py`](ZClass/steps/patch.py)。
-> Maps to the "Update ArchInit" category in `archinit.py`'s left sidebar; implementation in [`ZClass/steps/patch.py`](ZClass/steps/patch.py).
+> 对应 `archinit.py` 左侧分类栏「更新 ArchInit / Update ArchInit」分类；实现见 [`ZClass/steps/patch/`](ZClass/steps/patch/)。
+> Maps to the "Update ArchInit" category in `archinit.py`'s left sidebar; implementation in [`ZClass/steps/patch/`](ZClass/steps/patch/).
 
 #### Step 1: 更新 ArchInit / Update ArchInit
 

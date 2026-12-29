@@ -7,11 +7,11 @@ pacman.log 会记录每次事务里新安装、升级、移除的包。
 `pacman -Rns` 卸载（同时清理不再被需要的依赖）。
 
 示例：
-    ./pacman-txn.py list
-    ./pacman-txn.py list --all --match kde
-    ./pacman-txn.py show 12
-    ./pacman-txn.py remove 12
-    ./pacman-txn.py remove 12 13 --dry-run
+    ./ZClass/steps/patch/pacman_txn.py list
+    ./ZClass/steps/patch/pacman_txn.py list --all --match kde
+    ./ZClass/steps/patch/pacman_txn.py show 12
+    ./ZClass/steps/patch/pacman_txn.py remove 12
+    ./ZClass/steps/patch/pacman_txn.py remove 12 13 --dry-run
 """
 
 import argparse
