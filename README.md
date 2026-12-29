@@ -405,7 +405,22 @@ python3 archinit.py
 | ↩️ 停用 / Disable | 删除 ArchInit 创建的带标记覆盖文件，刷新桌面数据库，恢复原样 / Removes only ArchInit-marked override files, refreshes the desktop database and restores the previous state |
 | 📁 生效 / Apply | 启动器/桌面环境缓存可能延迟，重启启动器或重新登录后生效 / Restart the launcher or re-login if it caches entries |
 
-#### Step 4: UU 加速器安装 / UU Accelerator Install
+#### Step 4: 按事务卸载安装包 / Uninstall Packages by Transaction
+
+> 解析 `/var/log/pacman.log` 的 `transaction started/installed/transaction completed`，把每次 `pacman -S` / `yay -S` 新安装的包按事务列出，选中后可统一调用 `pacman -Rns` 卸载。
+> Parses `/var/log/pacman.log` transactions to list packages newly installed by each `pacman -S` / `yay -S` run, then lets you select transactions and remove them together via `pacman -Rns`.
+
+| 操作 / Action | 说明 / Description |
+| --- | --- |
+| 📋 选择事务 / Pick transactions | 光标列表按时间倒序（最新在前）显示 `#ID 时间 新装包数 命令`，输入可过滤（如 `kde` / `plasma`），空格多选，`Enter` 预览，`Esc` 取消 / Lists `#ID time installed-count command` newest first, supports live filtering, Space multi-select, Enter preview, Esc cancel |
+| 🔍 卸载预览 / Preview | 先用 `pacman -Rns` 的等价依赖检查预演，显示将卸载的新装包数量与含依赖的后目标数量；可查看包列表再确认。若被其他包依赖会拒绝并显示冲突详情 / Shows counts before removal; refusing if dependencies block removal and showing details. You can inspect the package list before confirming |
+| 🗑️ 卸载 / Remove | 确认后在任务面板中执行 `pacman -Rns --noconfirm -- <packages>`，卸载事务中新装且仍存在的包并清理不再需要的依赖；包含 `base` / `glibc` / `linux` / `systemd` 等关键包的事务会被拒绝 / Runs `pacman -Rns --noconfirm -- <packages>` in the task panel, removing newly installed packages from the selected transactions and unneeded dependencies; refuses transactions containing core packages like `base`/`glibc`/`linux`/`systemd` |
+| 🧰 命令行工具 / CLI helper | 同一逻辑也提供独立脚本 [`tools/pacman-txn.py`](tools/pacman-txn.py)：`list` / `show` / `remove --dry-run` / `remove`，适合脚本化或查看完整输出 / Same logic is also available as [`tools/pacman-txn.py`](tools/pacman-txn.py) with `list` / `show` / `remove --dry-run` / `remove` |
+
+> ⚠️ 仅显示 `/var/log/pacman.log` 中仍保留的记录；不自动删除 `~/.config` 等用户配置；被其他显式安装的软件依赖的共享库不会被强制移除。
+> ⚠️ Only transactions still present in `/var/log/pacman.log` are shown; user configs under `~/.config` are not deleted; shared libraries required by other explicitly installed software are protected.
+
+#### Step 5: UU 加速器安装 / UU Accelerator Install
 
 > 先在手机上安装 UU 加速器主机版，在 SteamDeck 上运行本步骤，再按手机 App 里的 SteamDeck 指引完成配置。
 > Install the UU Accelerator console version on your phone first, run this step on the SteamDeck, then follow the in-app SteamDeck guide.

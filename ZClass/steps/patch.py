@@ -1,7 +1,9 @@
-"""工具步骤：UU 加速器、Timeshift 升级前快照、更新 ArchInit。"""
+"""工具步骤：UU 加速器、Timeshift 升级前快照、按事务卸载、更新 ArchInit。"""
+import json
 import os
 import re
 import shlex
+import sys
 
 from ..config import HOME, ROOT_DIR, USER
 from ..model import CANCELLED
@@ -15,6 +17,7 @@ TIMESHIFT_HOOK = "/etc/pacman.d/hooks/00-timeshift-pre-upgrade.hook"
 TIMESHIFT_SCRIPT = "/usr/local/bin/archinit-timeshift-pre-upgrade"
 SYSTEM_APP_DIR = "/usr/share/applications"
 USER_APP_DIR = os.path.join(HOME, ".local/share/applications")
+PACMAN_TXN_SCRIPT = os.path.join(ROOT_DIR, "tools", "pacman-txn.py")
 LAUNCHER_MARKER = "# Managed by ArchInit — hidden dependency launcher entry"
 TIMESHIFT_DEFAULTS = {
     "ENABLED": "1",
@@ -176,6 +179,19 @@ def _write_ts_script():
     if not ok:
         return False, Shell.brief(out)
     return True, ""
+
+
+def _pacman_txn_json(args):
+    """调用 tools/pacman-txn.py 的 JSON 接口，返回 (data, error)。"""
+    if not os.path.isfile(PACMAN_TXN_SCRIPT):
+        return None, f"找不到工具脚本 / helper not found: {PACMAN_TXN_SCRIPT}"
+    python = sys.executable or "python3"
+    cmd = " ".join(shlex.quote(str(x)) for x in (python, PACMAN_TXN_SCRIPT, *args))
+    rc, out = Shell.capture_all(cmd)
+    try:
+        return json.loads(out), ""
+    except (TypeError, ValueError):
+        return None, out.strip() or f"工具执行失败 / helper failed (rc={rc})"
 
 
 def _timeshift_snapshots(ts_bin):
@@ -573,6 +589,111 @@ class PatchSteps:
                 f"上限 {cfg['MAX_SNAPSHOTS']} 个，标签 {cfg['SNAPSHOT_TAG']}）/ saved")
         else:
             Status.set(f"❌ 保存参数失败 / failed: {msg}")
+        return ok
+
+    # ── 按事务卸载安装包 ──
+    @classmethod
+    def uninstall_by_txn(cls):
+        title = "按事务卸载安装包 / Uninstall Packages by Transaction"
+        txns, err = _pacman_txn_json(["list", "--all", "--json"])
+        if err or not isinstance(txns, list):
+            Picker.message(title, ["无法读取 pacman 日志 / cannot read pacman log:", err or "未知错误"])
+            return CANCELLED
+        if not txns:
+            Picker.message(title, ["没有找到包含新安装包的事务记录。"])
+            return CANCELLED
+
+        rows = []
+        for t in txns:
+            when = str(t.get("time", "")).replace("T", " ")[:19]
+            installed = t.get("installed") or []
+            command = " ".join(str(t.get("command") or "").split())
+            if len(command) > 80:
+                command = command[:79] + "…"
+            rows.append((f"#{t.get('id')}  {when}  {len(installed)} 个包", command or "-"))
+
+        picked = Picker.choose(
+            title, rows, initial=0, multi=True,
+            subtitle="按时间倒序（最新在前）· 空格勾选 · 输入过滤（如 kde / plasma）· Enter 预览 · Esc 取消",
+            notice="⚠️ 仅列出包含新安装包的事务；卸载使用 pacman -Rns（含不再需要的依赖）",
+        )
+        if not isinstance(picked, list):
+            return CANCELLED
+        ids = [str(txns[i]["id"]) for i in picked if 0 <= i < len(txns)]
+        if not ids:
+            return CANCELLED
+
+        preview, err = _pacman_txn_json(["remove", *ids, "--dry-run", "--json"])
+        if err or not isinstance(preview, dict):
+            Picker.message(title, ["预览失败 / preview failed:", err or "未知错误"])
+            return False
+        present = preview.get("present") or []
+        absent = preview.get("absent") or []
+        targets = preview.get("targets") or []
+        if not preview.get("ok"):
+            error = str(preview.get("error") or "未知错误")
+            lines = ["无法统一卸载 / cannot remove:"]
+            detail = error.splitlines()
+            lines.extend(detail[:12])
+            if len(detail) > 12:
+                lines.append("… 输出过长，可用 tools/pacman-txn.py 查看完整信息")
+            Picker.message(title, lines)
+            return False
+        if not present:
+            Picker.message(title, ["这些事务里没有当前仍安装的包。"])
+            return CANCELLED
+
+        summary = f"将卸载 {len(present)} 个新装包（含依赖共 {len(targets)} 个目标）"
+        if absent:
+            summary += f" · 已不存在 {len(absent)} 个"
+        while True:
+            action = Picker.choose(
+                "确认卸载 / Confirm Removal", [
+                    ("确认卸载 / Remove", summary),
+                    ("查看包列表 / Show packages", "查看本次事务中新安装的包"),
+                    ("取消 / Cancel", ""),
+                ],
+                initial=2, show_filter=False, subtitle=summary,
+                notice="⚠️ 卸载会删除软件包及不再需要的依赖，用户配置不会自动删除",
+            )
+            if action == 0:
+                break
+            if action == 1:
+                Picker.choose(
+                    "将卸载的新装包 / Packages", [(p, "") for p in present],
+                    initial=0, show_filter=True,
+                    subtitle=f"共 {len(present)} 个新装包 · 含依赖共 {len(targets)} 个目标",
+                )
+                continue
+            return CANCELLED
+
+        pkgs = sorted(set(present))
+
+        def remove_packages():
+            cmd = "pacman -Rns --noconfirm -- " + " ".join(shlex.quote(p) for p in pkgs)
+            ok, out = Shell.sudo(cmd)
+            if not ok:
+                return False, Shell.brief(out) or "pacman -Rns failed"
+            return True
+
+        def verify_removed():
+            installed = set(Shell.capture("pacman -Qq").splitlines())
+            remaining = [p for p in pkgs if p in installed]
+            if remaining:
+                return False, f"仍存在 / still installed: {' '.join(remaining[:5])}"
+            return True
+
+        ok = TaskView.run("辅助工具 · 按事务卸载安装包 / Uninstall Packages", [
+            (f"卸载 {len(pkgs)} 个包（pacman -Rns）/ remove packages", remove_packages),
+            ("校验已卸载 / verify removal", verify_removed),
+        ])
+        if ok:
+            note = f"已卸载 {len(pkgs)} 个包（含依赖共 {len(targets)} 个目标）"
+            if absent:
+                note += f"，跳过已不存在 {len(absent)} 个"
+            Status.set(f"✅ {note} / removed")
+        else:
+            Status.set("❌ 按事务卸载失败 / uninstall failed")
         return ok
 
     # ── 隐藏依赖包启动项 ──

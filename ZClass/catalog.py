@@ -69,6 +69,8 @@ class Catalog:
                 Step("Timeshift 升级前快照与恢复 / Timeshift Pre-Upgrade & Restore", PatchSteps.timeshift),
                 Step("隐藏依赖包启动项 / Hide Dependency Launcher Entries",
                      PatchSteps.hide_dependency_launchers),
+                Step("按事务卸载安装包 / Uninstall Packages by Transaction",
+                     PatchSteps.uninstall_by_txn),
                 Step("UU 加速器安装 / UU Accelerator Install", PatchSteps.uu),
             ]),
             Category("编程初始化 / Coding Setup", [
