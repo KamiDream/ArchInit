@@ -407,18 +407,19 @@ python3 archinit.py
 
 #### Step 4: 按事务卸载安装包 / Uninstall Packages by Transaction
 
-> 解析 `/var/log/pacman.log` 的 `transaction started/installed/transaction completed`，把每次 `pacman -S` / `yay -S` 新安装的包按事务列出，选中后可统一调用 `pacman -Rns` 卸载。
-> Parses `/var/log/pacman.log` transactions to list packages newly installed by each `pacman -S` / `yay -S` run, then lets you select transactions and remove them together via `pacman -Rns`.
+> 解析 `/var/log/pacman.log` 的 `transaction started/installed/transaction completed`，并优先合并 ArchInit 自动跟踪账本 `/var/lib/archinit-pkgtrack/transactions.jsonl`；把每次 `pacman -S` / `yay -S` 新安装的包按事务列出，选中后可统一调用 `pacman -Rns` 卸载。
+> Parses `/var/log/pacman.log` transactions and merges ArchInit's auto-tracking ledger at `/var/lib/archinit-pkgtrack/transactions.jsonl`; lists packages newly installed by each `pacman -S` / `yay -S` run and lets you remove them together via `pacman -Rns`.
 
 | 操作 / Action | 说明 / Description |
 | --- | --- |
+| 🔔 自动跟踪 / Auto tracking | 可启用/停用 pacman pre/post hook：启用后每次 Install/Upgrade/Remove 事务前后对比 `pacman -Q` 与 `pacman -Qeq`，把新装/升级/移除/新显式安装的包写入 JSONL 账本（不依赖日志轮转）；停用只删 hook 与脚本，保留历史账本 / Toggle pacman pre/post hooks: snapshots `pacman -Q` and `pacman -Qeq` around every transaction and appends installed/upgraded/removed/explicit deltas to a JSONL ledger (independent of log rotation); disabling removes hooks/helper but keeps the ledger |
 | 📋 选择事务 / Pick transactions | 光标列表按时间倒序（最新在前）显示 `#ID 时间 新装包数 命令`，输入可过滤（如 `kde` / `plasma`），空格多选，`Enter` 预览，`Esc` 取消 / Lists `#ID time installed-count command` newest first, supports live filtering, Space multi-select, Enter preview, Esc cancel |
-| 🔍 卸载预览 / Preview | 先用 `pacman -Rns` 的等价依赖检查预演，显示将卸载的新装包数量与含依赖的后目标数量；可查看包列表再确认。若被其他包依赖会拒绝并显示冲突详情 / Shows counts before removal; refusing if dependencies block removal and showing details. You can inspect the package list before confirming |
+| 🔍 卸载预览 / Preview | 先用 `pacman -Rns` 的等价检查预演，显示将卸载的新装包数量与含依赖的目标数量；可查看包列表再确认。被其他软件依赖的包会自动标记为保留（不强行删除）；全部被依赖时则拒绝并显示详情 / Shows counts before removal; packages required by other installed software are kept and shown while the rest are removed; refuses if nothing can be safely removed. You can inspect the package list before confirming |
 | 🗑️ 卸载 / Remove | 确认后在任务面板中执行 `pacman -Rns --noconfirm -- <packages>`，卸载事务中新装且仍存在的包并清理不再需要的依赖；包含 `base` / `glibc` / `linux` / `systemd` 等关键包的事务会被拒绝 / Runs `pacman -Rns --noconfirm -- <packages>` in the task panel, removing newly installed packages from the selected transactions and unneeded dependencies; refuses transactions containing core packages like `base`/`glibc`/`linux`/`systemd` |
 | 🧰 命令行工具 / CLI helper | 同一逻辑也提供独立脚本 [`tools/pacman-txn.py`](tools/pacman-txn.py)：`list` / `show` / `remove --dry-run` / `remove`，适合脚本化或查看完整输出 / Same logic is also available as [`tools/pacman-txn.py`](tools/pacman-txn.py) with `list` / `show` / `remove --dry-run` / `remove` |
 
-> ⚠️ 仅显示 `/var/log/pacman.log` 中仍保留的记录；不自动删除 `~/.config` 等用户配置；被其他显式安装的软件依赖的共享库不会被强制移除。
-> ⚠️ Only transactions still present in `/var/log/pacman.log` are shown; user configs under `~/.config` are not deleted; shared libraries required by other explicitly installed software are protected.
+> ⚠️ 不启用自动跟踪时只能读取 `/var/log/pacman.log` 中仍保留的记录；启用后账本可持续保留事务。仍不自动删除 `~/.config` 等用户配置；被其他显式安装的软件依赖的共享库不会被强制移除。
+> ⚠️ Without auto-tracking only transactions still present in `/var/log/pacman.log` are shown; enabling tracking keeps transactions in the ledger. User configs under `~/.config` are still not deleted; shared libraries required by other explicitly installed software are protected.
 
 #### Step 5: UU 加速器安装 / UU Accelerator Install
 

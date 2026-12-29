@@ -18,6 +18,37 @@ TIMESHIFT_SCRIPT = "/usr/local/bin/archinit-timeshift-pre-upgrade"
 SYSTEM_APP_DIR = "/usr/share/applications"
 USER_APP_DIR = os.path.join(HOME, ".local/share/applications")
 PACMAN_TXN_SCRIPT = os.path.join(ROOT_DIR, "tools", "pacman-txn.py")
+PKGTRACK_SRC = os.path.join(ROOT_DIR, "tools", "archinit-pkgtrack.py")
+PKGTRACK_BIN = "/usr/local/bin/archinit-pkgtrack"
+PKGTRACK_PRE_HOOK = "/etc/pacman.d/hooks/00-archinit-pkgtrack-pre.hook"
+PKGTRACK_POST_HOOK = "/etc/pacman.d/hooks/99-archinit-pkgtrack-post.hook"
+PKGTRACK_LEDGER_DIR = "/var/lib/archinit-pkgtrack"
+PKGTRACK_PRE_HOOK_CONTENT = """[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Depends = python
+Description = Recording package transaction (ArchInit pre)
+When = PreTransaction
+Exec = /usr/local/bin/archinit-pkgtrack pre
+"""
+PKGTRACK_POST_HOOK_CONTENT = """[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Depends = python
+Description = Recording package transaction (ArchInit post)
+When = PostTransaction
+Exec = /usr/local/bin/archinit-pkgtrack post
+"""
 LAUNCHER_MARKER = "# Managed by ArchInit — hidden dependency launcher entry"
 TIMESHIFT_DEFAULTS = {
     "ENABLED": "1",
@@ -179,6 +210,12 @@ def _write_ts_script():
     if not ok:
         return False, Shell.brief(out)
     return True, ""
+
+
+def _pkgtrack_enabled():
+    return (os.path.isfile(PKGTRACK_BIN) and os.access(PKGTRACK_BIN, os.X_OK)
+            and os.path.isfile(PKGTRACK_PRE_HOOK)
+            and os.path.isfile(PKGTRACK_POST_HOOK))
 
 
 def _pacman_txn_json(args):
@@ -599,6 +636,98 @@ class PatchSteps:
         if err or not isinstance(txns, list):
             Picker.message(title, ["无法读取 pacman 日志 / cannot read pacman log:", err or "未知错误"])
             return CANCELLED
+
+        tracking = _pkgtrack_enabled()
+        menu = Picker.choose(
+            title, [
+                ("按事务卸载安装包 / Uninstall Packages by Transaction",
+                 f"{len(txns)} 个历史安装事务"),
+                ("停用自动跟踪 / Disable auto tracking" if tracking
+                 else "启用自动跟踪 / Enable auto tracking",
+                 "移除 hook 与跟踪脚本（保留已有账本）" if tracking
+                 else "每次 pacman/yay 事务自动记录安装/升级/移除"),
+            ],
+            initial=0, show_filter=False,
+            subtitle=f"自动跟踪 / Tracking: {'已启用 / enabled' if tracking else '未启用 / disabled'}",
+            notice=("✅ 已启用自动跟踪：之后的事务会写入 /var/lib/archinit-pkgtrack/"
+                    if tracking else
+                    "⚠️ 未启用自动跟踪：目前只读取 pacman.log；建议先启用，避免日志轮转后丢失记录"),
+        )
+        if not isinstance(menu, int):
+            return CANCELLED
+
+        if menu == 1:
+            if tracking:
+                def disable_tracking():
+                    for path in (PKGTRACK_PRE_HOOK, PKGTRACK_POST_HOOK, PKGTRACK_BIN):
+                        ok, out = Shell.sudo(f"rm -f {shlex.quote(path)}")
+                        if not ok:
+                            return False, Shell.brief(out)
+                    return True
+
+                def verify_disabled():
+                    for path in (PKGTRACK_PRE_HOOK, PKGTRACK_POST_HOOK, PKGTRACK_BIN):
+                        if Shell.ok(f"test -e {shlex.quote(path)}"):
+                            return False, f"仍存在 / still exists: {path}"
+                    return True
+
+                ok = TaskView.run("辅助工具 · 停用安装事务跟踪 / Disable Package Tracking", [
+                    ("删除跟踪 hook 与脚本 / remove hooks & helper", disable_tracking),
+                    ("校验已停用 / verify removal", verify_disabled),
+                ])
+                Status.set("✅ 已停用安装事务跟踪（历史账本保留）/ tracking disabled, ledger kept"
+                           if ok else "❌ 停用安装事务跟踪失败 / failed")
+                return ok
+
+            if not os.path.isfile(PKGTRACK_SRC):
+                Picker.message(title, ["找不到跟踪脚本 / helper missing:", PKGTRACK_SRC])
+                return False
+
+            def install_helper():
+                ok, out = Shell.sudo(
+                    f"install -Dm755 {shlex.quote(PKGTRACK_SRC)} {shlex.quote(PKGTRACK_BIN)}")
+                if not ok:
+                    return False, Shell.brief(out) or "install helper failed"
+                ok, out = Shell.sudo(
+                    f"install -d -m 755 {shlex.quote(PKGTRACK_LEDGER_DIR)}")
+                if not ok:
+                    return False, Shell.brief(out)
+                return True
+
+            def install_hooks():
+                ok, out = Shell.sudo("mkdir -p /etc/pacman.d/hooks")
+                if not ok:
+                    return False, Shell.brief(out)
+                for path, content in (
+                    (PKGTRACK_PRE_HOOK, PKGTRACK_PRE_HOOK_CONTENT),
+                    (PKGTRACK_POST_HOOK, PKGTRACK_POST_HOOK_CONTENT),
+                ):
+                    Shell.sudo_write(path, content)
+                    ok, out = Shell.sudo(f"chmod 644 {shlex.quote(path)}")
+                    if not ok:
+                        return False, Shell.brief(out)
+                return True
+
+            def verify_tracking():
+                if not _pkgtrack_enabled():
+                    return False, "hook 或脚本未安装 / hooks or helper missing"
+                ok, text = Shell.sudo_capture(f"cat {shlex.quote(PKGTRACK_PRE_HOOK)}")
+                if not ok or "archinit-pkgtrack pre" not in text:
+                    return False, "pre hook 校验失败 / pre hook invalid"
+                ok, text = Shell.sudo_capture(f"cat {shlex.quote(PKGTRACK_POST_HOOK)}")
+                if not ok or "archinit-pkgtrack post" not in text:
+                    return False, "post hook 校验失败 / post hook invalid"
+                return True
+
+            ok = TaskView.run("辅助工具 · 启用安装事务跟踪 / Enable Package Tracking", [
+                ("安装跟踪脚本与账本目录 / install helper & ledger dir", install_helper),
+                ("写入 pacman pre/post hook / write hooks", install_hooks),
+                ("校验 / verify", verify_tracking),
+            ])
+            Status.set("✅ 已启用安装事务跟踪，之后的 pacman/yay 事务会记入账本 / tracking enabled"
+                       if ok else "❌ 启用安装事务跟踪失败 / failed")
+            return ok
+
         if not txns:
             Picker.message(title, ["没有找到包含新安装包的事务记录。"])
             return CANCELLED
@@ -629,6 +758,8 @@ class PatchSteps:
             return False
         present = preview.get("present") or []
         absent = preview.get("absent") or []
+        removable = preview.get("removable") or []
+        blocked = preview.get("blocked") or {}
         targets = preview.get("targets") or []
         if not preview.get("ok"):
             error = str(preview.get("error") or "未知错误")
@@ -642,8 +773,19 @@ class PatchSteps:
         if not present:
             Picker.message(title, ["这些事务里没有当前仍安装的包。"])
             return CANCELLED
+        if not removable:
+            lines = ["没有可安全卸载的包：以下包被其他已安装软件依赖"]
+            for pkg in sorted(blocked)[:12]:
+                deps = blocked[pkg] or []
+                lines.append(f"{pkg} ← {' '.join(deps[:5])}")
+            if len(blocked) > 12:
+                lines.append(f"… 共 {len(blocked)} 个保留包")
+            Picker.message(title, lines)
+            return CANCELLED
 
-        summary = f"将卸载 {len(present)} 个新装包（含依赖共 {len(targets)} 个目标）"
+        summary = f"将卸载 {len(removable)} 个新装包（含依赖共 {len(targets)} 个目标）"
+        if blocked:
+            summary += f" · 保留 {len(blocked)} 个被依赖包"
         if absent:
             summary += f" · 已不存在 {len(absent)} 个"
         while True:
@@ -659,15 +801,18 @@ class PatchSteps:
             if action == 0:
                 break
             if action == 1:
+                detail_rows = [(p, "") for p in removable]
+                detail_rows += [(p, "保留：被其他软件依赖") for p in sorted(blocked)]
                 Picker.choose(
-                    "将卸载的新装包 / Packages", [(p, "") for p in present],
+                    "将卸载的新装包 / Packages", detail_rows,
                     initial=0, show_filter=True,
-                    subtitle=f"共 {len(present)} 个新装包 · 含依赖共 {len(targets)} 个目标",
+                    subtitle=(f"卸载 {len(removable)} 个 · 保留 {len(blocked)} 个 · "
+                              f"含依赖共 {len(targets)} 个目标"),
                 )
                 continue
             return CANCELLED
 
-        pkgs = sorted(set(present))
+        pkgs = sorted(set(removable))
 
         def remove_packages():
             cmd = "pacman -Rns --noconfirm -- " + " ".join(shlex.quote(p) for p in pkgs)
@@ -689,6 +834,8 @@ class PatchSteps:
         ])
         if ok:
             note = f"已卸载 {len(pkgs)} 个包（含依赖共 {len(targets)} 个目标）"
+            if blocked:
+                note += f"，保留被其他软件依赖的 {len(blocked)} 个"
             if absent:
                 note += f"，跳过已不存在 {len(absent)} 个"
             Status.set(f"✅ {note} / removed")

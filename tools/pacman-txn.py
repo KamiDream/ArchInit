@@ -16,13 +16,16 @@ pacman.log 会记录每次事务里新安装、升级、移除的包。
 
 import argparse
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
+from datetime import datetime
 
 DEFAULT_LOG = "/var/log/pacman.log"
+DEFAULT_LEDGER = "/var/lib/archinit-pkgtrack/transactions.jsonl"
 
 LINE_RE = re.compile(r"^\[(?P<ts>[^\]]+)\]\s+\[(?P<kind>[A-Z0-9-]+)\]\s*(?P<msg>.*)$")
 RUNNING_RE = re.compile(r"^Running '(.*)'$")
@@ -46,6 +49,7 @@ class Transaction:
     installed: list[str] = field(default_factory=list)
     upgraded: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
+    explicit: list[str] = field(default_factory=list)
 
     def as_dict(self):
         return {
@@ -55,6 +59,7 @@ class Transaction:
             "installed": self.installed,
             "upgraded": self.upgraded,
             "removed": self.removed,
+            "explicit": self.explicit,
         }
 
 
@@ -113,10 +118,109 @@ def parse_log(path):
         return []
 
     finish()
-    install_txns = [t for t in transactions if t.installed]
-    for idx, txn in enumerate(install_txns, 1):
+    return [t for t in transactions if t.installed]
+
+
+def parse_ledger(path):
+    """解析 ArchInit 安装跟踪 hook 写入的 JSONL 账本。"""
+    txns = []
+    if not path or not os.path.isfile(path):
+        return txns
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for raw in f:
+                raw = raw.strip()
+                if not raw:
+                    continue
+                try:
+                    e = json.loads(raw)
+                except ValueError:
+                    continue
+                txn = Transaction(
+                    started=str(e.get("time") or ""),
+                    command=str(e.get("command") or ""),
+                    installed=list(e.get("installed") or []),
+                    upgraded=list(e.get("upgraded") or []),
+                    removed=list(e.get("removed") or []),
+                    explicit=list(e.get("explicit") or []),
+                )
+                if txn.installed:
+                    txns.append(txn)
+    except OSError:
+        pass
+    return txns
+
+
+def _ts_key(ts):
+    s = str(ts or "").strip()
+    if not s:
+        return 0.0
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%d %H:%M"):
+        try:
+            dt = datetime.strptime(s, fmt)
+            if dt.tzinfo is None:
+                dt = dt.astimezone()
+            return dt.timestamp()
+        except ValueError:
+            pass
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.astimezone()
+        return dt.timestamp()
+    except ValueError:
+        return 0.0
+
+
+def load_transactions(log_path, ledger_path=None):
+    """合并 pacman.log 与跟踪账本；账本字段优先，仅保留有 installed 的事务。"""
+    log_txns = parse_log(log_path)
+    ledger_txns = parse_ledger(ledger_path)
+    if not ledger_txns:
+        combined = log_txns
+    else:
+        by_time = {}
+        for i, t in enumerate(ledger_txns):
+            by_time.setdefault(t.started, []).append(i)
+        used = set()
+        combined = []
+        for lt in log_txns:
+            candidates = [i for i in by_time.get(lt.started, []) if i not in used]
+            chosen = None
+            for i in candidates:
+                if set(ledger_txns[i].installed) == set(lt.installed):
+                    chosen = i
+                    break
+            if chosen is None and candidates:
+                chosen = candidates[0]
+            if chosen is None:
+                # 时间戳可能因日志轮转/时区差几秒，按安装集合与时间邻近再匹配
+                for i, e in enumerate(ledger_txns):
+                    if i in used:
+                        continue
+                    if (set(e.installed) == set(lt.installed)
+                            and abs(_ts_key(e.started) - _ts_key(lt.started)) <= 600):
+                        chosen = i
+                        break
+            if chosen is not None:
+                used.add(chosen)
+                e = ledger_txns[chosen]
+                lt.command = e.command or lt.command
+                lt.installed = e.installed
+                lt.upgraded = e.upgraded
+                lt.removed = e.removed
+                lt.explicit = e.explicit
+                if e.started:
+                    lt.started = e.started
+            combined.append(lt)
+        for i, e in enumerate(ledger_txns):
+            if i not in used:
+                combined.append(e)
+        combined.sort(key=lambda t: _ts_key(t.started))
+
+    for idx, txn in enumerate(combined, 1):
         txn.id = idx
-    return install_txns
+    return combined
 
 
 def pretty_time(ts):
@@ -201,6 +305,8 @@ def cmd_show(args, txns):
             print(f"升级 ({len(t.upgraded)}): {' '.join(t.upgraded)}")
         if t.removed:
             print(f"移除 ({len(t.removed)}): {' '.join(t.removed)}")
+        if t.explicit:
+            print(f"显式安装 ({len(t.explicit)}): {' '.join(t.explicit)}")
         print()
     return 0
 
@@ -212,14 +318,49 @@ def installed_packages():
     return set(r.stdout.splitlines())
 
 
+_BLOCK_RE = re.compile(
+    r"removing (\S+) breaks dependency '[^']*' required by (\S+)")
+
+
+def _c_env():
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    return env
+
+
 def preview_removal(pkgs):
     """用 pacman -Rs --print 预演 -Rns 会删掉哪些包（不实际执行）。"""
     r = subprocess.run(
         ["pacman", "-Rs", "--print", "--noconfirm", "--", *pkgs],
-        capture_output=True, text=True, check=False,
+        capture_output=True, text=True, check=False, env=_c_env(),
     )
     targets = [line.strip() for line in r.stdout.splitlines() if line.strip()]
     return r.returncode == 0, targets, (r.stdout + r.stderr).strip()
+
+
+def preview_removal_subset(pkgs):
+    """找出可安全卸载的最大子集；被其他软件依赖的包保留。"""
+    remaining = list(pkgs)
+    blocked = {}
+    if not remaining:
+        return True, [], [], {}, ""
+    while True:
+        ok, targets, detail = preview_removal(remaining)
+        if ok:
+            return True, remaining, targets, blocked, detail
+        found = {}
+        for m in _BLOCK_RE.finditer(detail):
+            pkg, dep = m.group(1), m.group(2)
+            if pkg in remaining:
+                found.setdefault(pkg, set()).add(dep)
+        next_remaining = [p for p in remaining if p not in found]
+        if not found or len(next_remaining) == len(remaining):
+            return False, [], [], blocked, detail
+        for pkg, deps in found.items():
+            blocked.setdefault(pkg, set()).update(deps)
+        remaining = next_remaining
+        if not remaining:
+            return True, [], [], blocked, ""
 
 
 def cmd_remove_json(args, txns):
@@ -229,6 +370,8 @@ def cmd_remove_json(args, txns):
         "selected": [],
         "present": [],
         "absent": [],
+        "removable": [],
+        "blocked": {},
         "targets": [],
         "critical": [],
         "error": "",
@@ -269,7 +412,9 @@ def cmd_remove_json(args, txns):
         print(json.dumps(result, ensure_ascii=False))
         return 1
 
-    ok, targets, detail = preview_removal(present)
+    ok, removable, targets, blocked, detail = preview_removal_subset(present)
+    result["removable"] = removable
+    result["blocked"] = {k: sorted(v) for k, v in blocked.items()}
     result["targets"] = targets
     if not ok:
         result["error"] = detail or "依赖检查失败"
@@ -321,9 +466,9 @@ def cmd_remove(args, txns):
               file=sys.stderr)
         return 1
 
-    ok, targets, detail = preview_removal(present)
+    ok, removable, targets, blocked, detail = preview_removal_subset(present)
     if not ok:
-        print("\n⚠️ 无法统一卸载，存在其他包依赖其中一些包：", file=sys.stderr)
+        print("\n⚠️ 无法统一卸载，存在依赖检查错误：", file=sys.stderr)
         lines = detail.splitlines()
         for line in lines[:20]:
             print(line, file=sys.stderr)
@@ -333,8 +478,18 @@ def cmd_remove(args, txns):
               file=sys.stderr)
         return 1
 
-    print(f"\n将卸载这些事务中新安装且仍存在的包（{len(present)} 个）：")
-    print("  " + " ".join(present))
+    if blocked:
+        print(f"\n⚠️ 以下包被其他已安装软件依赖，将保留（{len(blocked)} 个）：")
+        for pkg in sorted(blocked):
+            deps = sorted(blocked[pkg])
+            more = f" 等 {len(deps)} 个" if len(deps) > 5 else ""
+            print(f"  {pkg} ← {' '.join(deps[:5])}{more}")
+    if not removable:
+        print("\n这些包当前都被其他软件依赖，没有可安全卸载的包。")
+        return 0
+
+    print(f"\n将卸载这些事务中新安装且仍存在的包（{len(removable)} 个）：")
+    print("  " + " ".join(removable))
     print(f"\npacman -Rns 将处理的目标（含不再需要的依赖，共 {len(targets)} 个）：")
     for t in targets:
         print(f"  {t}")
@@ -355,7 +510,7 @@ def cmd_remove(args, txns):
     if not shutil.which("sudo") and not args.no_sudo:
         print("找不到 sudo。", file=sys.stderr)
         return 1
-    cmd = ["pacman", "-Rns", "--noconfirm", "--", *present]
+    cmd = ["pacman", "-Rns", "--noconfirm", "--", *removable]
     if not args.no_sudo:
         cmd = ["sudo", *cmd]
     print("\n执行：" + " ".join(cmd))
@@ -367,6 +522,8 @@ def main():
         description="按 pacman.log 中的事务查看安装记录并统一卸载。",
     )
     parser.add_argument("--log", default=DEFAULT_LOG, help=f"pacman 日志路径（默认 {DEFAULT_LOG}）")
+    parser.add_argument("--ledger", default=DEFAULT_LEDGER,
+                        help=f"自动跟踪账本路径（默认 {DEFAULT_LEDGER}）")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_list = sub.add_parser("list", help="按时间倒序列出包含新安装包的事务")
@@ -393,7 +550,7 @@ def main():
     p_remove.set_defaults(func=cmd_remove)
 
     args = parser.parse_args()
-    txns = parse_log(args.log)
+    txns = load_transactions(args.log, args.ledger)
     return args.func(args, txns)
 
 
