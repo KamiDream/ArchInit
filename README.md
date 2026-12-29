@@ -394,7 +394,7 @@ python3 archinit.py
 | 🗂️ 数量上限 / Max snapshots | 自动快照默认最多保留 **5** 个；创建第 6 个后，按备注前缀匹配到本工具创建的快照，自动删除最旧的一个。上限可在「修改参数」里调整，最小 3 个 / Keeps at most **5** automatic snapshots by default; after creating the 6th, the oldest snapshot matching the comment prefix is deleted. Configurable via Configure, minimum 3 |
 | ⚙️ 可配置参数 / Configurable | `ENABLED`（1/0）、`DEDUP_WINDOW_MINUTES`（0 表示不去重）、`MAX_SNAPSHOTS`（默认 5，最小 3）、`SNAPSHOT_COMMENT`（自动追加时间）、`SNAPSHOT_TAG`（O/B/H/D/W/M）、`TIMESHIFT_BIN`、`TIMESHIFT_EXTRA_ARGS` / configurable via the config file |
 
-#### Step 3: 按事务卸载安装包 / Uninstall Packages by Transaction
+#### Step 3: 软件包事务跟踪与卸载 / Package Transaction Tracking & Uninstall
 
 > 解析 `/var/log/pacman.log` 的 `transaction started/installed/transaction completed`，并优先合并 ArchInit 自动跟踪账本 `/var/lib/archinit-pkgtrack/transactions.jsonl`；把每次 `pacman -S` / `yay -S` 新安装的包按事务列出，选中后可统一调用 `pacman -Rns` 卸载。
 > Parses `/var/log/pacman.log` transactions and merges ArchInit's auto-tracking ledger at `/var/lib/archinit-pkgtrack/transactions.jsonl`; lists packages newly installed by each `pacman -S` / `yay -S` run and lets you remove them together via `pacman -Rns`.

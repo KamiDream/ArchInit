@@ -67,7 +67,7 @@ class Catalog:
             Category("辅助工具 / Auxiliary Tools", [
                 Step("选择应用启动 / Pick App & Launch", BackendSteps.app_backend),
                 Step("Timeshift 升级前快照与恢复 / Timeshift Pre-Upgrade & Restore", PatchSteps.timeshift),
-                Step("按事务卸载安装包 / Uninstall Packages by Transaction",
+                Step("软件包事务跟踪与卸载 / Package Transaction Tracking & Uninstall",
                      PatchSteps.uninstall_by_txn),
                 Step("隐藏依赖包启动项 / Hide Dependency Launcher Entries",
                      PatchSteps.hide_dependency_launchers),

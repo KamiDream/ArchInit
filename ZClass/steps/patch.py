@@ -628,10 +628,10 @@ class PatchSteps:
             Status.set(f"❌ 保存参数失败 / failed: {msg}")
         return ok
 
-    # ── 按事务卸载安装包 ──
+    # ── 软件包事务跟踪与卸载 ──
     @classmethod
     def uninstall_by_txn(cls):
-        title = "按事务卸载安装包 / Uninstall Packages by Transaction"
+        title = "软件包事务跟踪与卸载 / Package Transaction Tracking & Uninstall"
         txns, err = _pacman_txn_json(["list", "--all", "--json"])
         if err or not isinstance(txns, list):
             Picker.message(title, ["无法读取 pacman 日志 / cannot read pacman log:", err or "未知错误"])
@@ -640,7 +640,7 @@ class PatchSteps:
         tracking = _pkgtrack_enabled()
         menu = Picker.choose(
             title, [
-                ("按事务卸载安装包 / Uninstall Packages by Transaction",
+                ("按安装事务卸载软件包 / Uninstall by Transaction",
                  f"{len(txns)} 个历史安装事务"),
                 ("查看卸载记录 / View Removal History",
                  "按事务查看历史上卸载了哪些包"),
@@ -866,7 +866,7 @@ class PatchSteps:
                 return False, f"仍存在 / still installed: {' '.join(remaining[:5])}"
             return True
 
-        ok = TaskView.run("辅助工具 · 按事务卸载安装包 / Uninstall Packages", [
+        ok = TaskView.run("辅助工具 · 软件包事务跟踪与卸载 / Package Transactions", [
             (f"卸载 {len(pkgs)} 个包（pacman -Rns）/ remove packages", remove_packages),
             ("校验已卸载 / verify removal", verify_removed),
         ])
