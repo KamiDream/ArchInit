@@ -8,6 +8,7 @@ from .steps.gpu import GpuSteps
 from .steps.kvm import KvmSteps
 from .steps.login_manager import LoginManagerSteps
 from .steps.patch import PatchSteps
+from .steps.rescue import RescueSteps
 from .steps.terminal import TerminalSteps
 
 
@@ -83,6 +84,19 @@ class Catalog:
             ], warning=[
                 "⚠️ 除非需要，否则不要碰这些设置",
                 "⚠️ Do not touch these unless needed",
+            ]),
+            Category("救援模式 / Rescue Mode", [
+                Step("清理 pacman 锁 / Clear Pacman Lock", RescueSteps.clear_pacman_lock),
+                Step("刷新镜像源 / Refresh Mirrors", RescueSteps.refresh_mirrors),
+                Step("重建密钥环 / Rebuild Keyring", RescueSteps.rebuild_keyring),
+                Step("重新生成 initramfs / Regenerate Initramfs", RescueSteps.regenerate_initramfs),
+                Step("更新引导 / Update Bootloader", RescueSteps.update_bootloader),
+                Step("离线更新引导（Live / arch-chroot）/ Update Bootloader Offline",
+                     RescueSteps.update_bootloader_offline),
+                Step("恢复 Timeshift 快照 / Restore Timeshift Snapshot", RescueSteps.restore_timeshift),
+            ], warning=[
+                "⚠️ 救援操作会修改系统配置或引导，请确认当前环境与目标分区后再执行",
+                "⚠️ Rescue actions modify system files or boot configuration — verify the target first",
             ]),
             Category("更新 ArchInit / Update ArchInit", [
                 Step("更新 ArchInit / Update ArchInit", PatchSteps.update_archinit),

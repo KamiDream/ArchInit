@@ -191,6 +191,63 @@ def _timeshift_snapshots(ts_bin):
     return snaps, out
 
 
+def restore():
+    ts_bin = _read_ts_config()["TIMESHIFT_BIN"]
+    if not Shell.ok(f"test -x {shlex.quote(ts_bin)}"):
+        Picker.message("Timeshift 恢复快照 / Restore Snapshot", [
+            "未安装 Timeshift，请先选择「启用」。",
+            f"找不到可执行文件：{ts_bin}",
+        ])
+        return CANCELLED
+    snaps, raw = _timeshift_snapshots(ts_bin)
+    if not snaps:
+        lines = ["未找到可恢复的快照。"]
+        if not raw.strip():
+            lines.append("请确认 Timeshift 已配置好快照设备/模式。")
+        Picker.message("Timeshift 恢复快照 / Restore Snapshot", lines)
+        return CANCELLED
+    idx2 = Picker.choose(
+        "选择要恢复的快照 / Choose snapshot to restore", snaps,
+        initial=0, subtitle=f"共 {len(snaps)} 个快照 / {len(snaps)} snapshot(s)")
+    if not isinstance(idx2, int):
+        return CANCELLED
+    snap_name, snap_desc = snaps[idx2]
+    root_dev = Shell.capture("findmnt -n -o SOURCE / 2>/dev/null").strip()
+    if "[" in root_dev:
+        root_dev = root_dev.split("[", 1)[0]
+    ci = Picker.choose(
+        "确认恢复快照 / Confirm restore", [
+            ("确认恢复 / Restore", "恢复会覆盖当前系统文件，完成后建议重启"),
+            ("取消 / Cancel", ""),
+        ],
+        initial=1, show_filter=False,
+        subtitle=f"快照 / Snapshot: {snap_name}  {snap_desc}  ·  "
+                 f"目标设备 / Target: {root_dev or 'auto'}")
+    if ci != 0:
+        return CANCELLED
+
+    def restore_snapshot():
+        cmd = (f"{shlex.quote(ts_bin)} --restore --snapshot {shlex.quote(snap_name)} "
+               "--scripted --skip-grub")
+        if root_dev.startswith("/dev/"):
+            cmd += f" --target {shlex.quote(root_dev)}"
+        ok, out = Shell.sudo(cmd)
+        if not ok:
+            return False, Shell.brief(out)
+        return True
+
+    def clear_restored_lock():
+        Shell.clear_stale_pacman_lock()
+        return True
+
+    ok = TaskView.run("辅助工具 · Timeshift 恢复快照 / Restore Snapshot", [
+        (f"恢复快照 {snap_name} / restore snapshot", restore_snapshot),
+        ("清理恢复带回的 pacman 锁 / clear restored pacman lock", clear_restored_lock),
+    ])
+    Status.set("✅ 快照恢复完成，建议立即重启 / restored — reboot recommended" if ok
+               else "❌ 快照恢复失败 / restore failed")
+    return ok
+
 def run():
     root_fs = Shell.capture("findmnt -n -o FSTYPE / 2>/dev/null").strip()
     installed = Shell.ok(f"test -e {shlex.quote(TIMESHIFT_HOOK)}")
@@ -292,61 +349,7 @@ def run():
         return ok
 
     if idx == 3:
-        ts_bin = _read_ts_config()["TIMESHIFT_BIN"]
-        if not Shell.ok(f"test -x {shlex.quote(ts_bin)}"):
-            Picker.message("Timeshift 恢复快照 / Restore Snapshot", [
-                "未安装 Timeshift，请先选择「启用」。",
-                f"找不到可执行文件：{ts_bin}",
-            ])
-            return CANCELLED
-        snaps, raw = _timeshift_snapshots(ts_bin)
-        if not snaps:
-            lines = ["未找到可恢复的快照。"]
-            if not raw.strip():
-                lines.append("请确认 Timeshift 已配置好快照设备/模式。")
-            Picker.message("Timeshift 恢复快照 / Restore Snapshot", lines)
-            return CANCELLED
-        idx2 = Picker.choose(
-            "选择要恢复的快照 / Choose snapshot to restore", snaps,
-            initial=0, subtitle=f"共 {len(snaps)} 个快照 / {len(snaps)} snapshot(s)")
-        if not isinstance(idx2, int):
-            return CANCELLED
-        snap_name, snap_desc = snaps[idx2]
-        root_dev = Shell.capture("findmnt -n -o SOURCE / 2>/dev/null").strip()
-        if "[" in root_dev:
-            root_dev = root_dev.split("[", 1)[0]
-        ci = Picker.choose(
-            "确认恢复快照 / Confirm restore", [
-                ("确认恢复 / Restore", "恢复会覆盖当前系统文件，完成后建议重启"),
-                ("取消 / Cancel", ""),
-            ],
-            initial=1, show_filter=False,
-            subtitle=f"快照 / Snapshot: {snap_name}  {snap_desc}  ·  "
-                     f"目标设备 / Target: {root_dev or 'auto'}")
-        if ci != 0:
-            return CANCELLED
-
-        def restore_snapshot():
-            cmd = (f"{shlex.quote(ts_bin)} --restore --snapshot {shlex.quote(snap_name)} "
-                   "--scripted --skip-grub")
-            if root_dev.startswith("/dev/"):
-                cmd += f" --target {shlex.quote(root_dev)}"
-            ok, out = Shell.sudo(cmd)
-            if not ok:
-                return False, Shell.brief(out)
-            return True
-
-        def clear_restored_lock():
-            Shell.clear_stale_pacman_lock()
-            return True
-
-        ok = TaskView.run("辅助工具 · Timeshift 恢复快照 / Restore Snapshot", [
-            (f"恢复快照 {snap_name} / restore snapshot", restore_snapshot),
-            ("清理恢复带回的 pacman 锁 / clear restored pacman lock", clear_restored_lock),
-        ])
-        Status.set("✅ 快照恢复完成，建议立即重启 / restored — reboot recommended" if ok
-                   else "❌ 快照恢复失败 / restore failed")
-        return ok
+        return restore()
 
     cfg = _read_ts_config()
 

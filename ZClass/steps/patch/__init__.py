@@ -1,10 +1,11 @@
 """辅助工具步骤。"""
 
-from .uu import run as _uu
-from .timeshift import run as _timeshift
-from .pkgtrack import run as _pkgtrack
 from .hide_launchers import run as _hide_launchers
+from .pkgtrack import run as _pkgtrack
+from .timeshift import run as _timeshift
 from .update import run as _update
+from .uu import run as _uu
+
 
 class PatchSteps:
     uu = staticmethod(_uu)
